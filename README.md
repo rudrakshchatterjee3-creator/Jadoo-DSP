@@ -29,6 +29,13 @@ If Android blocks the install, read [the Play Protect note](#play-protect-may-bl
 
 ---
 
+## Languages
+
+JadOO DSP is available in **English**, **Deutsch**, **Français**, **Polski** and **简体中文**.
+Pick one in Settings under *App language*, or leave it on *Follow system*.
+
+---
+
 ## What this is
 
 JadOO DSP is an Android app that changes how everything on your phone sounds: music, video, any app. It works on Android's own audio effects, so it needs no root.
