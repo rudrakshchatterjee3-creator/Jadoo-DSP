@@ -12,12 +12,13 @@
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](#)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
+[![AlternativeTo](https://img.shields.io/badge/AlternativeTo-JadOO%20DSP-0A6DC2)](https://alternativeto.net/software/jadoo-dsp/about/)
 
 </div>
 
 ---
 
-
+> JadOO DSP is listed on [AlternativeTo](https://alternativeto.net/software/jadoo-dsp/about/). If it's useful to you, a like there helps more people find it.
 
 ## Download
 
