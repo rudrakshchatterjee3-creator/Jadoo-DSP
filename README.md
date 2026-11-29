@@ -12,7 +12,8 @@
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](#)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![AlternativeTo](https://img.shields.io/badge/AlternativeTo-JadOO%20DSP-0A6DC2)](https://alternativeto.net/software/jadoo-dsp/about/)
+
+<a href='https://alternativeto.net/software/jadoo-dsp/about/?utm_source=badge&utm_medium=referral' target='_blank'><img src='https://alternativeto.net/static/badges/badge-compact-color.svg' alt='JadOO DSP | AlternativeTo' width='244' height='79' /></a>
 
 </div>
 
