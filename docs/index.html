@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JadOO DSP</title>
+<meta name="description" content="JadOO DSP is a free, open source audio processor for Android. Parametric EQ, analog-style bass, surround widening and more, system-wide and without root.">
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/rudrakshchatterjee3-creator/Jadoo-DSP/master/app/src/main/res/drawable/ic_jadoo_dsp.png">
+<link rel="canonical" href="https://jadoodsp.rudraksh-works.site/">
+<meta property="og:title" content="JadOO DSP">
+<meta property="og:description" content="Free, open source audio processor for Android. Parametric EQ, analog-style bass and vocal-safe widening, system-wide and without root.">
+<meta property="og:image" content="https://raw.githubusercontent.com/rudrakshchatterjee3-creator/Jadoo-DSP/master/app/src/main/res/drawable/ic_jadoo_dsp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: confident, technical, like a good audio gear spec sheet
+   IDEA: the page behaves like JadOO's own parametric EQ screen
+   PICTURE: a live frequency response curve with draggable-looking nodes
+   COLOUR and TYPE: graphite ground, white, JadOO gold #e1a730, band colours as accents; Sora + Inter
+   LAYOUT: nav, hero split into words and the curve, modules grid, how it works, privacy, download band, footer */
+:root{color-scheme:dark;--bg:#0f0e0d;--panel:#191715;--line:#2b2824;--ink:#f4f1ec;--mute:#aaa398;--gold:#e1a730;--gold2:#f3c76a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;margin:0;text-wrap:balance}
+h1{font-weight:700;font-size:clamp(40px,6vw,64px);line-height:1.02;letter-spacing:-.02em}
+h2{font-weight:700;font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.015em}
+h3{font-weight:500;font-size:19px;line-height:1.3}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(40px,6vw,96px) max(5vw,16px)}
+nav{position:sticky;top:0;z-index:5;background:rgba(15,14,13,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:Sora;font-weight:700;font-size:18px}
+.brand img{width:34px;height:34px;border-radius:9px}
+nav .links{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+nav .links a{text-decoration:none;color:var(--mute);font-weight:500;font-size:15px}
+nav .links a:hover,nav .links a:focus-visible{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 22px;border-radius:12px;font-weight:600;text-decoration:none;font-size:16px;border:1px solid transparent;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:focus-visible,nav a:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.btn.primary{background:var(--gold);color:#17120a}
+.btn.ghost{border-color:#45403a;color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,4vw,56px);align-items:center}
+.hero .lede{font-size:clamp(17px,1.6vw,20px);color:#d9d3ca;margin:22px 0 30px;max-width:34em}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;padding:0;list-style:none}
+.facts li{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 13px;font-size:14px;color:#d9d3ca;white-space:nowrap}
+.scope{background:linear-gradient(180deg,#1b1916,#121110);border:1px solid var(--line);border-radius:22px;padding:18px 18px 14px;box-shadow:0 30px 80px -30px rgba(225,167,48,.25)}
+.scope-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);padding:0 4px 10px}
+.scope-top b{color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5bd47a;margin-right:7px;box-shadow:0 0 10px #5bd47a}
+.fig{position:relative;height:clamp(260px,32vw,380px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bands{display:flex;gap:6px;flex-wrap:wrap;padding:12px 4px 0}
+.bands span{font-size:12px;padding:4px 10px;border-radius:999px;background:#24211d;color:#d9d3ca;border:1px solid var(--line)}
+.bands i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:40px}
+.sec-head p{color:var(--mute);font-size:17px;max-width:36em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card .sw{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;margin-bottom:14px}
+.card .sw svg{width:20px;height:20px}
+.card p{color:var(--mute);font-size:15px;margin-top:8px}
+.how{background:#15130f;border-block:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{border-top:2px solid var(--gold);padding-top:18px}
+.step p{color:var(--mute);margin-top:8px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
+.checks{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:14px}
+.checks li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;color:#d9d3ca}
+.checks svg{width:20px;height:20px;margin-top:3px;color:var(--gold)}
+.note{color:var(--mute);font-size:15px;margin-top:22px}
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.langs span{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:500}
+.dl{background:var(--gold);color:#17120a}
+.dl .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}
+.dl p{margin-top:10px;font-size:17px;max-width:38em}
+.dl .btn.primary{background:#17120a;color:var(--gold2)}
+.dl .btn.ghost{border-color:rgba(23,18,10,.45);color:#17120a}
+.dl code{background:rgba(23,18,10,.12);padding:2px 7px;border-radius:6px;font-size:15px}
+footer{padding:36px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+footer nav{all:unset;display:flex;flex-wrap:wrap;gap:18px}
+@media(max-width:900px){.hero,.split,.sec-head{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.dl .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav .links{display:none}.btn{width:100%}.cta{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="https://raw.githubusercontent.com/rudrakshchatterjee3-creator/Jadoo-DSP/master/app/src/main/res/drawable/ic_jadoo_dsp.png" alt="">JadOO DSP</a>
+    <div class="links">
+      <a href="#modules">Modules</a>
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP">GitHub</a>
+    </div>
+    <a class="btn primary" href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP/releases/latest" style="min-height:40px;padding:0 16px;font-size:15px">Download</a>
+  </div>
+</nav>
+
+<header class="band" id="top">
+  <div class="wrap hero">
+    <div>
+      <h1>Studio-grade sound for every app on your Android phone.</h1>
+      <p class="lede">JadOO DSP is a free, open source audio processor. Parametric EQ, analog-style bass, tube warmth and vocal-safe stereo widening, running on whatever you play, with no root.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP/releases/latest">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+          Download the APK
+        </a>
+        <a class="btn ghost" href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP">View source on GitHub</a>
+      </div>
+      <ul class="facts">
+        <li>Free</li><li>GPL-3.0</li><li>No root</li><li>No ads or tracking</li><li>Android 9+</li>
+      </ul>
+    </div>
+    <div class="scope" aria-label="Illustration of the JadOO parametric EQ graph">
+      <div class="scope-top"><span><span class="dot"></span>DSP active · <b>Music player</b></span><span>Preamp −2.0 dB</span></div>
+      <div class="fig"><svg id="eq" role="img" aria-label="Frequency response curve with five EQ bands"></svg></div>
+      <div class="bands" id="bandlist"></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="modules">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Everything a mixing desk would give you.</h2>
+      <p>Each effect has its own card on the dashboard. Turn it on, set the intensity, and tap the ⓘ to read exactly what it does to your sound.</p>
+    </div>
+    <div class="grid" id="mods"></div>
+  </div>
+</section>
+
+<section class="band how" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Works on top of whatever you play.</h2>
+      <p>JadOO runs as a foreground service and shapes the audio stream of the app that is playing, using Android's own effect engines.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>Pick it as your equalizer</h3><p>JadOO can register as the system's external equalizer, so music players hand their audio session straight to it.</p></div>
+      <div class="step"><h3>Or let it find the stream</h3><p>For other apps it detects the active session itself. The app label and session ID show live at the top of the dashboard.</p></div>
+      <div class="step"><h3>Processing stays on the phone</h3><p>Effects run through DynamicsProcessing, LoudnessEnhancer and AudioEffect, in real time. No root, and no audio ever leaves your device.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="privacy">
+  <div class="wrap split">
+    <div>
+      <h2>No accounts. No ads. No analytics.</h2>
+      <ul class="checks">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Your EQ curves, presets and per-app and per-device profiles live in the app's private storage.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>The app never records or sends audio anywhere.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Crash reports stay on your phone unless you choose to share one yourself.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Network use is limited to GitHub: update checks, preset downloads and AutoEQ headphone profiles when you open Headphone correction.</span></li>
+      </ul>
+      <p class="note"><a href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP/blob/master/PRIVACY.md">Read the full privacy policy</a></p>
+    </div>
+    <div>
+      <h2>Fully open source.</h2>
+      <p class="note" style="font-size:17px;color:#d9d3ca">The full source is on GitHub under GPL-3.0. Read it, build it yourself, or send a pull request.</p>
+      <h3 style="margin-top:34px">Available in</h3>
+      <div class="langs"><span>English</span><span>Deutsch</span><span>Français</span><span>Polski</span><span>简体中文</span></div>
+      <p class="note">Also listed on <a href="https://alternativeto.net/software/jadoo-dsp/about/">AlternativeTo</a>, next to Wavelet, ViPER4Android and RootlessJamesDSP.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band dl" id="download">
+  <div class="wrap">
+    <div>
+      <h2>Give your music a better signal path.</h2>
+      <p>Grab the signed APK from GitHub Releases and install it. Needs Android 9 or newer. Prefer the command line? <code>adb install JadOO-DSP-release.apk</code></p>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP/releases/latest">Download the latest release</a>
+      <a class="btn ghost" href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP">Star on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>JadOO DSP by <a href="https://rudraksh-works.site">Rudraksh Chatterjee</a> · Licensed under GPL-3.0</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP">GitHub</a>
+      <a href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP/releases">Releases</a>
+      <a href="https://github.com/rudrakshchatterjee3-creator/Jadoo-DSP/blob/master/PRIVACY.md">Privacy</a>
+      <a href="https://alternativeto.net/software/jadoo-dsp/about/">AlternativeTo</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+{
+const ic={
+ eq:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+ curve:'<path d="M3 15c3 0 4-8 7-8s3 10 6 10 3-6 5-6"/>',
+ tube:'<path d="M9 3h6v4a5 5 0 0 1 2 4v6a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3v-6a5 5 0 0 1 2-4z"/><path d="M10 13h4M12 13v4"/>',
+ bass:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+ spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+ dyn:'<path d="M3 12h3l2-6 3 12 3-9 2 3h5"/>',
+ wide:'<path d="M8 7 3 12l5 5M16 7l5 5-5 5M12 5v14"/>',
+ punch:'<path d="M4 18V10M9 18V6M14 18v-8M19 18V8"/>',
+ phone:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+ head:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+ save:'<path d="M12 4v10m0 0-4-4m4 4 4-4M5 19h14"/>'
+};
+const mods=[
+ ['15-band graphic EQ','25 Hz to 16 kHz on ISO centre frequencies, with each cutoff set halfway between neighbouring bands so a boost lands where you expect.','eq','#e1a730'],
+ ['16-band parametric EQ','Eight filter types, ±15 dB, Q from 0.1 to 18. Tap the graph to add a band and drag nodes to shape it. Coefficients from the RBJ Audio EQ Cookbook.','curve','#f07a5a'],
+ ['Tube Warmth','The signature of valve playback: low-end bloom, a soft top-end roll-off and gentle glue compression, all on one Intensity slider.','tube','#e8b04a'],
+ ['Analog Bass Engine','Three bass bands of multiband compression plus a Pultec EQP-1A style boost and cut. Drive, Warmth and a 20 to 100 Hz centre.','bass','#d4643c'],
+ ['Hi-Res Upscaler','Adds air to the top octaves from 5.2 to 20 kHz with fast attack, so cymbals and room sound open up without pulling up hiss.','spark','#7cc4e8'],
+ ['HDR Dynamics','Two modes against the loudness war, including Pure: a near-transparent path with a gentle true-peak safety ceiling.','dyn','#9b8cf0'],
+ ['Surround+','Stereo widening with a bass and treble smile that never touches 160 Hz to 2.5 kHz, so vocals stay in the centre.','wide','#5fc9a8'],
+ ['Dynamic Bass Feedback','Off, Normal or High. A bass-region compressor below about 260 Hz that brings back punch on every kick.','punch','#e86a8a'],
+ ['JadOO Mobile Bass','Fuller bass tuned for your phone’s own small speaker and its excursion limits. Shows up only when sound is going to the speaker.','phone','#e1a730'],
+ ['Headphone correction','Search the public AutoEQ database for your headphone model and load its correction profile. The search runs on your phone.','head','#7cc4e8'],
+ ['Harmonic Exciter and backups','A BBE and Aphex style presence lift in the 2 to 8 kHz range, plus export and import of every setting and preset in one file.','save','#5fc9a8']
+];
+document.getElementById('mods').innerHTML=mods.map(([t,d,i,c])=>`<article class="card"><div class="sw" style="background:${c}22;color:${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[i]}</svg></div><h3>${t}</h3><p>${d}</p></article>`).join('');
+
+const bands=[
+ {n:'Low shelf',f:60,g:4.5,q:.8,c:'#d4643c',type:'ls'},
+ {n:'Peak',f:250,g:-3,q:1.4,c:'#e1a730'},
+ {n:'Peak',f:1200,g:1.5,q:1.1,c:'#5fc9a8'},
+ {n:'Peak',f:4000,g:-2.2,q:2.2,c:'#9b8cf0'},
+ {n:'High shelf',f:11000,g:3.5,q:.7,c:'#7cc4e8',type:'hs'}
+];
+const fmt=f=>f>=1000?(f/1000)+'k':f;
+document.getElementById('bandlist').innerHTML=bands.map(b=>`<span><i style="background:${b.c}"></i>${b.n} ${fmt(b.f)}Hz ${b.g>0?'+':''}${b.g} dB</span>`).join('');
+
+const s=document.getElementById('eq');
+const fmin=20,fmax=20000,gmax=12;
+const resp=(f,b,amt)=>{const x=Math.log2(f/b.f),g=b.g*amt;
+  if(b.type==='ls')return g/(1+Math.exp(x*4*b.q));
+  if(b.type==='hs')return g/(1+Math.exp(-x*4*b.q));
+  return g*Math.exp(-(x*x)*b.q*b.q*1.6)};
+let t=0,raf=0;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const draw=()=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const pl=W<520?8:34,pb=22,pt=10,pr=8,iw=W-pl-pr,ih=H-pt-pb;
+  const X=f=>pl+Math.log10(f/fmin)/Math.log10(fmax/fmin)*iw;
+  const Y=g=>pt+(1-(g+gmax)/(2*gmax))*ih;
+  const amt=b=>1+(still?0:.12*Math.sin(t/900+b.f/700));
+  let o='<defs><linearGradient id="fillg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e1a730" stop-opacity=".35"/><stop offset="1" stop-color="#e1a730" stop-opacity="0"/></linearGradient></defs>';
+  const ticks=[20,50,100,200,500,1000,2000,5000,10000,20000];
+  ticks.forEach(f=>{const x=X(f);o+=`<line x1="${x}" x2="${x}" y1="${pt}" y2="${pt+ih}" stroke="#2b2824"/>`;
+    if(W>=520||[100,1000,10000].includes(f))o+=`<text x="${x}" y="${H-5}" fill="#8b847a" font-size="11" text-anchor="middle" font-family="Inter">${fmt(f)}</text>`});
+  [-12,-6,0,6,12].forEach(g=>{const y=Y(g);o+=`<line x1="${pl}" x2="${pl+iw}" y1="${y}" y2="${y}" stroke="${g===0?'#4a453e':'#2b2824'}"/>`;
+    if(W>=520)o+=`<text x="${pl-6}" y="${y+4}" fill="#8b847a" font-size="11" text-anchor="end" font-family="Inter">${g>0?'+':''}${g}</text>`});
+  bands.forEach(b=>{let d='';for(let i=0;i<=120;i++){const f=fmin*Math.pow(fmax/fmin,i/120);d+=(i?'L':'M')+X(f).toFixed(1)+','+Y(resp(f,b,amt(b))).toFixed(1)}
+    o+=`<path d="${d}" fill="none" stroke="${b.c}" stroke-opacity=".35" stroke-width="1.2"/>`});
+  let d='';const N=Math.max(160,Math.round(iw/2));
+  for(let i=0;i<=N;i++){const f=fmin*Math.pow(fmax/fmin,i/N);let g=-2*.15;bands.forEach(b=>g+=resp(f,b,amt(b)));d+=(i?'L':'M')+X(f).toFixed(1)+','+Y(g).toFixed(1)}
+  o+=`<path d="${d}L${pl+iw},${Y(-gmax)}L${pl},${Y(-gmax)}Z" fill="url(#fillg)"/>`;
+  o+=`<path d="${d}" fill="none" stroke="#f3c76a" stroke-width="2.6" stroke-linejoin="round"/>`;
+  bands.forEach(b=>{let g=0;bands.forEach(c=>g+=resp(b.f,c,amt(c)));const x=X(b.f),y=Y(g-.3);
+    o+=`<circle cx="${x}" cy="${y}" r="11" fill="${b.c}" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="6" fill="${b.c}" stroke="#0f0e0d" stroke-width="2"/>`});
+  s.innerHTML=o;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+const loop=now=>{t=now;draw();raf=requestAnimationFrame(loop)};
+if(!still)raf=requestAnimationFrame(loop);else draw();
+}
+</script>
+</body>
+</html>
