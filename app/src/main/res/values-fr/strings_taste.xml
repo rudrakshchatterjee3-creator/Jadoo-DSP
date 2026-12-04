@@ -10,7 +10,7 @@
     <string name="tp_start">Commencer</string>
     <string name="tp_intro_headline">Maintenant, votre goût</string>
     <string name="tp_intro_body">Le test auditif compense ce que les oreilles perdent. Le goût est l’autre moitié : quelques questions, puis des choix rapides entre deux versions de votre propre musique. A et B gardent toujours la voix exactement au même niveau, seul le timbre décide. Environ 3 minutes.</string>
-    <string name="tp_play_music">Lancer un morceau bien connu, au volume habituel.</string>
+    <string name="tp_play_music">Lancer un morceau bien connu dans n’importe quelle app (app de musique, YouTube, un fichier), au volume habituel, puis revenir ici.</string>
     <string name="tp_next">Suivant</string>
     <string name="tp_skip">Passer</string>
     <string name="tp_back">Retour</string>

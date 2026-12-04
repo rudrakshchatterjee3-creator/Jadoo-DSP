@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import com.jadoo.amp.AppLocale
+import com.jadoo.amp.automation.PowerCommand
 import android.content.Intent
 import android.database.ContentObserver
 import android.media.AudioAttributes
@@ -55,6 +56,15 @@ class JadooDspService : Service() {
     companion object {
         private const val TAG = "JadooDspService"
         private const val GLOBAL_AUDIO_SESSION_ID = 0
+
+        /**
+         * The running service in this process, or null. Set in onCreate and
+         * cleared in onDestroy. Lets the Quick Settings tile and the Tasker
+         * receiver (same process) call [requestPower] without binding.
+         */
+        @Volatile
+        var current: JadooDspService? = null
+            private set
 
         // How long to wait after a playback-stream change before re-attaching,
         // so the new output mix thread is fully up first. See
@@ -283,17 +293,21 @@ class JadooDspService : Service() {
     private val _keepFullLoudness = MutableStateFlow(false)
     val keepFullLoudness: StateFlow<Boolean> = _keepFullLoudness.asStateFlow()
 
-    // ── HearPrint ── personal curve (same for both ears) from the tone test; see HearPrint.
+    // ── HearPrint ── personal curve per ear from the tone test; see HearPrint.
     private val _hearPrintEnabled = MutableStateFlow(false)
     val hearPrintEnabled: StateFlow<Boolean> = _hearPrintEnabled.asStateFlow()
     private val _hearPrintStrength = MutableStateFlow(HearPrint.DEFAULT_STRENGTH)
     val hearPrintStrength: StateFlow<Float> = _hearPrintStrength.asStateFlow()
     private val _hearPrintProfile = MutableStateFlow<HearPrint.Profile?>(null)
     val hearPrintProfile: StateFlow<HearPrint.Profile?> = _hearPrintProfile.asStateFlow()
-    /** Live 15-band curve; all zero when off. Recomputed by [recomputeHearPrint]. */
+    /** Live 15-band curve shared by both ears; all zero when off. Recomputed by [recomputeHearPrint]. */
     private var hearPrintCurve = FloatArray(EqBands.count)
     private val _hearPrintCurveFlow = MutableStateFlow(FloatArray(EqBands.count))
     val hearPrintCurveFlow: StateFlow<FloatArray> = _hearPrintCurveFlow.asStateFlow()
+    /** HearPrint's left minus right per band: half goes up on the left, half down on the right. */
+    private var hearPrintEarDiff = FloatArray(EqBands.count)
+    private val _hearPrintEarDiffFlow = MutableStateFlow(FloatArray(EqBands.count))
+    val hearPrintEarDiffFlow: StateFlow<FloatArray> = _hearPrintEarDiffFlow.asStateFlow()
     /** True while the tone test runs: the DP stays released so tones reach the ear unprocessed. */
     @Volatile private var hearPrintTestActive = false
 
@@ -390,19 +404,25 @@ class JadooDspService : Service() {
      */
     private fun recomputeHearPrint() {
         val profile = _hearPrintProfile.value
-        val curve = if (hearPrintActive()) {
+        val curves = if (hearPrintActive()) {
             val autoEq = if (_autoEqProfileName.value.isNotBlank() && digitalFilterEngine.enabled)
                 FloatArray(HearPrint.TEST_FREQS_HZ.size) { i ->
                     val f = HearPrint.TEST_FREQS_HZ[i]
                     digitalFilterEngine.evaluateBandGainDb(f / 1.12f, f * 1.12f)
                 } else null
-            HearPrint.bandCurve(profile, _hearPrintStrength.value, autoEq)
-        } else FloatArray(EqBands.count)
-        if (!curve.contentEquals(hearPrintCurve) && curve.any { it != 0f }) {
-            Log.i(TAG, "HearPrint curve dB: " + curve.joinToString(",") { String.format(java.util.Locale.US, "%.1f", it) })
+            HearPrint.bandCurves(profile, _hearPrintStrength.value, autoEq)
+        } else HearPrint.bandCurves(null, 0f)
+        val curve = curves.mean
+        val earDiff = curves.difference
+        if ((!curve.contentEquals(hearPrintCurve) || !earDiff.contentEquals(hearPrintEarDiff)) &&
+            (curve.any { it != 0f } || earDiff.any { it != 0f })) {
+            fun text(c: FloatArray) = c.joinToString(",") { String.format(java.util.Locale.US, "%.1f", it) }
+            Log.i(TAG, "HearPrint curve dB: L " + text(curves.left) + " | R " + text(curves.right))
         }
         hearPrintCurve = curve
         _hearPrintCurveFlow.value = curve
+        hearPrintEarDiff = earDiff
+        _hearPrintEarDiffFlow.value = earDiff
 
         val preview = tastePreviewGains
         val taste = _tasteLibrary.value.current
@@ -419,7 +439,7 @@ class JadooDspService : Service() {
         _tasteCurveFlow.value = t
     }
 
-    /** HearPrint's hearing curve plus the taste curve: one curve for both ears. */
+    /** The part of HearPrint's hearing curve both ears share, plus the taste curve. */
     private fun hearPrintCentered(index: Int): Float = hearPrintCurve[index] + tasteCurve[index]
 
     private fun tasteActive(): Boolean = currentDeviceKey != "speaker" &&
@@ -463,7 +483,7 @@ class JadooDspService : Service() {
     private fun staticPreEqShape(index: Int): Float =
         manualBandGains[index] + parametricEqShape(index) + loudnessCompensation[index] +
             deviceCorrectionShape(index) + sbcPreEmphasisShape(index) +
-            hearPrintCurve[index] + tasteCurve[index]
+            hearPrintCurve[index] + kotlin.math.abs(hearPrintEarDiff[index]) / 2f + tasteCurve[index]
 
     private fun preEqBassPeakDb(): Float =
         LoudnessContour.BASS_BANDS.maxOf(::staticPreEqShape).coerceAtLeast(0f)
@@ -473,13 +493,13 @@ class JadooDspService : Service() {
 
     /**
      * The live PreEQ curve for one channel (0 = left, 1 = right): every tonal
-     * contributor plus Surround's L/R split, exactly what writeCombinedBand
-     * sends. DspEngine weighs it for the level-match input trim.
+     * contributor plus the L/R split (Surround, HearPrint), exactly what
+     * writeCombinedBand sends. DspEngine weighs it for the level-match input trim.
      */
     private fun preEqCurve(channel: Int): FloatArray {
         val mode = _surroundMode.value
         return FloatArray(EqBands.count) { i ->
-            val half = surroundChannelDifferential(mode, i) / 2f
+            val half = channelDifferential(mode, i) / 2f
             (combinedCenteredGain(i, manualBandGains.getOrElse(i) { 0f }, mode) +
                 if (channel == 0) half else -half).coerceIn(-15f, 15f)
         }
@@ -569,6 +589,12 @@ class JadooDspService : Service() {
      */
     @Volatile private var sessionRestored = false
 
+    /**
+     * A tile or Tasker power command that arrived before [sessionRestored].
+     * Applied right after the restore, so the restore can't undo it.
+     */
+    private var pendingPowerCommand: PowerCommand? = null
+
     private val _perAppProfilePackages = MutableStateFlow<Set<String>>(emptySet())
     val perAppProfilePackages: StateFlow<Set<String>> = _perAppProfilePackages.asStateFlow()
 
@@ -623,6 +649,7 @@ class JadooDspService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        current = this
         // Detect actual device sample rate (fallback to 48000 if unavailable)
         val detectedRate = try {
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager)
@@ -1472,6 +1499,10 @@ class JadooDspService : Service() {
                 // leaving this false would permanently block profile switches
                 // from persisting anything — see sessionRestored.
                 sessionRestored = true
+                pendingPowerCommand?.let { command ->
+                    pendingPowerCommand = null
+                    requestPower(command)
+                }
             }
         }
     }
@@ -1736,6 +1767,12 @@ class JadooDspService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         registerMediaSessionListener()
 
+        // Tasker's broadcast reaches the service only when it was not running
+        // (see PowerBroadcastReceiver). Start-with-command path.
+        intent?.takeIf { it.action == PowerCommand.ACTION_POWER }
+            ?.let { PowerCommand.parse(it.getStringExtra(PowerCommand.EXTRA_STATE)) }
+            ?.let { requestPower(it) }
+
         // Sent by AudioEffectReceiver when a player broadcasts
         // ACTION_OPEN/CLOSE_AUDIO_EFFECT_CONTROL_SESSION (the official mechanism
         // for "external audio effects" support) — gives us the package name for
@@ -1783,6 +1820,7 @@ class JadooDspService : Service() {
     override fun onDestroy() {
         endHearPrintTest()
         super.onDestroy()
+        if (current === this) current = null
         peqApplyJob?.cancel()
         peqApplyJob = null
         unregisterMediaSessionListener()
@@ -2192,6 +2230,24 @@ class JadooDspService : Service() {
         updateVolumeTracking()
         updateNotification()
         saveSession()
+        // Tasker can run a task on this ("Intent Received" event). Nothing else listens.
+        sendBroadcast(
+            Intent(PowerCommand.ACTION_POWER_CHANGED)
+                .putExtra(PowerCommand.EXTRA_ENABLED, enabled)
+        )
+    }
+
+    /**
+     * Power from outside the Dashboard: the Quick Settings tile and Tasker.
+     * Before the saved session is restored the command is held and applied
+     * right after the restore, so the restore can't undo it.
+     */
+    fun requestPower(command: PowerCommand) {
+        if (!sessionRestored) {
+            pendingPowerCommand = command
+            return
+        }
+        setMasterPower(command.resolve(_masterEnabled.value))
     }
 
     /**
@@ -3015,7 +3071,7 @@ class JadooDspService : Service() {
         // selector a sound of its own rather than only scaling other features.
         val deviceCorrection = deviceCorrectionShape(index)
 
-        // HearPrint: one curve for both ears, so it never touches the L/R split.
+        // HearPrint's shared part; the ear difference goes through channelDifferential.
         val baseGain = graphicGain + peqGain + hdrAirBoost + tubeWarmthShape +
             sbcPreEmphasis + loudnessShape + deviceCorrection + hearPrintCentered(index)
 
@@ -3057,10 +3113,14 @@ class JadooDspService : Service() {
         }
     }
 
+    /** Left minus right for one band: Surround's split plus HearPrint's ear difference. */
+    private fun channelDifferential(mode: SurroundMode, index: Int): Float =
+        surroundChannelDifferential(mode, index) + hearPrintEarDiff[index]
+
     private fun writeCombinedBand(index: Int, graphicGain: Float, mode: SurroundMode) {
         val centered = combinedCenteredGain(index, graphicGain, mode)
         scheduleResponseRefresh()
-        val diff = surroundChannelDifferential(mode, index)
+        val diff = channelDifferential(mode, index)
         if (diff == 0f) {
             dspEngine.setPreEqBandGainAllChannels(index, centered.coerceIn(-15f, 15f))
         } else {

@@ -10,7 +10,7 @@
     <string name="tp_start">Rozpocznij</string>
     <string name="tp_intro_headline">Teraz Twój gust</string>
     <string name="tp_intro_body">Test słuchu wyrównuje to, czego uszy nie słyszą. Gust to druga połowa: kilka pytań, potem szybkie wybory między dwiema wersjami Twojej muzyki. A i B zawsze trzymają wokal na dokładnie tym samym poziomie, więc decyduje tylko brzmienie. Około 3 minut.</string>
-    <string name="tp_play_music">Włącz dobrze znaną piosenkę na zwykłej głośności.</string>
+    <string name="tp_play_music">Włącz dobrze znaną piosenkę w dowolnej aplikacji (aplikacja muzyczna, YouTube, plik) na zwykłej głośności i wróć tutaj.</string>
     <string name="tp_next">Dalej</string>
     <string name="tp_skip">Pomiń</string>
     <string name="tp_back">Wstecz</string>

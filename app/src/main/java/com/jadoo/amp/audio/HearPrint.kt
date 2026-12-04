@@ -5,7 +5,7 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /**
- * HearPrint: a personal PreEQ curve, one for both ears, from a short tone test.
+ * HearPrint: a personal PreEQ curve for each ear, from a short tone test.
  *
  * What it measures, honestly: the quietest level of each test tone the user
  * still hears, in dBFS, through THEIR phone, volume and headphones. Nothing
@@ -13,9 +13,12 @@ import kotlin.math.roundToInt
  * it can do is compare frequencies with each other: after the
  * normal-hearing threshold shape (ISO 226:2003 Tf) is taken out, what is left
  * is how this listener, with these headphones, hears each region relative to
- * their own midrange. Both ears hear each tone together, so the curve is one
- * and the same for left and right: it can never pull the image to one side. That combined "ear + headphone" picture is why a
- * HearPrint is saved per output device, like AutoEQ.
+ * their own midrange. Left and right are tested one at a time. Each ear is
+ * anchored on its own midrange, so a difference in overall level between the
+ * ears is never "corrected" (it would pull the image to one side); only the
+ * shape differs, and by at most [MAX_EAR_DIFF_DB] at any pitch. That combined
+ * "ear + headphone" picture is why a HearPrint is saved per output device,
+ * like AutoEQ.
  *
  * The curve lifts what is heard less by a fraction of the difference (the
  * hearing-aid rule of thumb: about half; full compensation sounds harsh
@@ -24,15 +27,18 @@ import kotlin.math.roundToInt
  * the PreEQ sum like every other tonal contributor, so gain staging (wired
  * trim, Bluetooth plan, limiter budget) and the home-screen curve cover it.
  *
+ * The test itself (what plays next, mis-tap checks) is in [HearTestSession].
+ *
  * Pure Kotlin, no Android types: unit tested in HearPrintTest.
  */
 object HearPrint {
 
     /**
-     * Test tones. 250 Hz – 12 kHz: below that an earbud's seal dominates, above
-     * it no driver is consistent. Denser from 4 kHz up (5 and 10 kHz), where the
-     * ear canal's resonance with an earbud in it sits and differs most between
-     * people: its first peak can move by up to an octave from ear to ear.
+     * The grid results are stored on. 250 Hz – 12 kHz: below that an earbud's
+     * seal dominates, above it no driver is consistent. Denser from 4 kHz up
+     * (5 and 10 kHz), where the ear canal's resonance with an earbud in it sits
+     * and differs most between people: its first peak can move by up to an
+     * octave from ear to ear.
      */
     val TEST_FREQS_HZ = floatArrayOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 5000f, 6000f, 8000f, 10000f, 12000f)
 
@@ -43,8 +49,15 @@ object HearPrint {
      */
     val NORMAL_THRESHOLD_DB = floatArrayOf(11.4f, 4.4f, 2.4f, -1.3f, -5.6f, -5.4f, -1.5f, 4.4f, 12.6f, 13.9f, 12.6f)
 
-    /** Test order: 1 kHz first (easy, sets the pace), up, then down; the screen adds 1 kHz again as a retest. */
-    val ORDER = intArrayOf(2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0)
+    /**
+     * The pitches actually played, in test order: 1 kHz first (easy, sets the
+     * pace), up, then down. 3, 5 and 12 kHz are filled in from their
+     * neighbours ([fillGaps]) to keep two ears within a few minutes.
+     */
+    val ORDER = intArrayOf(2, 3, 5, 7, 8, 9, 1, 0)
+
+    /** The 1 kHz point, always measured twice. */
+    const val CHECK_POINT = 2
 
     /**
      * Largest lift per test point. 250 and 500 Hz only 2 dB: at threshold
@@ -69,53 +82,88 @@ object HearPrint {
     /** 1 kHz retest further than this from the first run: the result is shaky. */
     const val RETEST_TOLERANCE_DB = 8f
 
-    /** Tone level limits (dBFS) and where the test starts. */
+    /** Tone level limits (dBFS). */
     const val MIN_LEVEL_DB = -100f
     const val MAX_LEVEL_DB = -6f
-    const val START_LEVEL_DB = -30f
 
-    /** How far above the predicted threshold a tone starts, so it is heard at once and tracked down. */
-    const val START_MARGIN_DB = 10f
+    /** Where the very first tone starts rising from, before anything is known. */
+    const val FIRST_START_DB = -85f
 
-    /**
-     * Where a tone starts. The first starts at [START_LEVEL_DB]; every later one
-     * starts [START_MARGIN_DB] above a prediction: the nearest pitch already
-     * measured, moved by the normal threshold's difference between the two.
-     * That skips the long slide down from a fixed start, which in simulation
-     * cut a tone from about 11 s to about 4.5 s for the same accuracy; the
-     * first reversals are discarded anyway, so a wrong guess costs time, not
-     * accuracy.
-     */
-    fun startLevelDb(point: Int, measured: FloatArray): Float {
-        val f = ln(TEST_FREQS_HZ[point])
-        val near = measured.indices.filter { !measured[it].isNaN() }
-            .minByOrNull { abs(ln(TEST_FREQS_HZ[it]) - f) } ?: return START_LEVEL_DB
-        val predicted = measured[near] + NORMAL_THRESHOLD_DB[point] - NORMAL_THRESHOLD_DB[near]
-        return (predicted + START_MARGIN_DB).coerceIn(MIN_LEVEL_DB + START_MARGIN_DB, MAX_LEVEL_DB)
-    }
+    /** How far below the predicted threshold a tone starts: silent to the listener, without a long wait. */
+    const val START_MARGIN_DB = 18f
 
-    /** Tracks whose used reversals spread wider than this are repeated once: one confused moment, not the ear. */
-    const val REPEAT_SPREAD_DB = 12f
+    /** Rise of a test tone. Reaction time adds about the same few dB to every tone, which the anchor removes. */
+    const val RAMP_DB_PER_SEC = 5f
+
+    /** A tap this soon after the start (in dB of rise) is suspicious: the tone restarts from lower, once. */
+    const val EARLY_DB = 4f
+
+    /** How much lower a tone restarts after a suspiciously early tap. */
+    const val EARLY_RESTART_DB = 15f
+
+    /** Two readings of one tone further apart than this need a third. */
+    const val AGREE_DB = 7f
+
+    /** A reading this far from what its neighbours predict is measured again (end points get [END_OUTLIER_DB]). */
+    const val OUTLIER_DB = 15f
+    const val END_OUTLIER_DB = 20f
+
+    /** A right-ear reading this far from the same pitch in the left ear is measured again. */
+    const val EAR_GAP_DB = 20f
+
+    /** At most this many odd-looking tones are re-checked per ear (the 1 kHz repeat is extra). */
+    const val MAX_RECHECKS = 3
+
+    /** Largest difference between the two ears' lift at one test pitch. */
+    const val MAX_EAR_DIFF_DB = 4f
 
     /** Level of the volume-setting tone: set "soft but clear" there, thresholds land near -60 dBFS. */
     const val VOLUME_TONE_DB = -20f
 
-    /** Raw result: the threshold per test frequency (dBFS), both ears together, NaN where not measured. */
+    /** Raw result: the threshold per test frequency (dBFS) for each ear, NaN where not known. */
     data class Profile(
-        val thresholds: FloatArray,
-        /** |first 1 kHz - retest|, NaN when there was no retest. */
-        val retestDb: Float = Float.NaN,
+        val left: FloatArray,
+        val right: FloatArray,
+        /** |first 1 kHz - retest| per ear, NaN when there was no retest. */
+        val retestLeftDb: Float = Float.NaN,
+        val retestRightDb: Float = Float.NaN,
         val takenAtMillis: Long = 0L
     ) {
-        /** The 1 kHz repeat landed within tolerance. */
-        val reliable: Boolean get() = !retestDb.isNaN() && retestDb <= RETEST_TOLERANCE_DB
+        /** Both 1 kHz repeats landed within tolerance. */
+        val reliable: Boolean
+            get() = listOf(retestLeftDb, retestRightDb).all { !it.isNaN() && it <= RETEST_TOLERANCE_DB }
 
         val complete: Boolean
-            get() = thresholds.size == TEST_FREQS_HZ.size && thresholds.none { it.isNaN() }
+            get() = listOf(left, right).all { ear -> ear.size == TEST_FREQS_HZ.size && ear.none { it.isNaN() } }
 
-        override fun equals(other: Any?) = other is Profile && thresholds.contentEquals(other.thresholds) &&
-            retestDb.equals(other.retestDb) && takenAtMillis == other.takenAtMillis
-        override fun hashCode() = thresholds.contentHashCode()
+        override fun equals(other: Any?) = other is Profile && left.contentEquals(other.left) &&
+            right.contentEquals(other.right) && retestLeftDb.equals(other.retestLeftDb) &&
+            retestRightDb.equals(other.retestRightDb) && takenAtMillis == other.takenAtMillis
+        override fun hashCode() = 31 * left.contentHashCode() + right.contentHashCode()
+    }
+
+    /**
+     * Fills the NaN points of one ear from its measured ones: the loss
+     * (threshold minus normal) is interpolated in log frequency, held beyond
+     * the outermost measured point, and the point's own normal added back.
+     */
+    fun fillGaps(t: FloatArray): FloatArray {
+        val known = t.indices.filter { !t[it].isNaN() }
+        if (known.isEmpty()) return t.copyOf()
+        fun loss(i: Int) = t[i] - NORMAL_THRESHOLD_DB[i]
+        return FloatArray(t.size) { i ->
+            if (!t[i].isNaN()) t[i] else {
+                val lo = known.lastOrNull { it < i }
+                val hi = known.firstOrNull { it > i }
+                val filled = when {
+                    lo == null -> loss(hi!!)
+                    hi == null -> loss(lo)
+                    else -> loss(lo) + (loss(hi) - loss(lo)) *
+                        ((ln(TEST_FREQS_HZ[i]) - ln(TEST_FREQS_HZ[lo])) / (ln(TEST_FREQS_HZ[hi]) - ln(TEST_FREQS_HZ[lo])))
+                }
+                filled + NORMAL_THRESHOLD_DB[i]
+            }
+        }
     }
 
     /**
@@ -125,12 +173,12 @@ object HearPrint {
      * test points (AutoEQ): the test ran without it, so its share of the
      * measured shape is taken back out instead of corrected twice.
      */
-    internal fun rawCompensation(profile: Profile, strength: Float, preEqAtTestDb: FloatArray? = null): FloatArray {
+    internal fun rawCompensation(thresholds: FloatArray, strength: Float, preEqAtTestDb: FloatArray? = null): FloatArray {
         val n = TEST_FREQS_HZ.size
         // A correction that lifts a region by g would have let the user hear
         // it g dB quieter: the threshold through it is t - g.
         val loss = FloatArray(n) { i ->
-            profile.thresholds[i] - NORMAL_THRESHOLD_DB[i] - (preEqAtTestDb?.getOrNull(i) ?: 0f)
+            thresholds[i] - NORMAL_THRESHOLD_DB[i] - (preEqAtTestDb?.getOrNull(i) ?: 0f)
         }
         // Anchor: the median at 500 Hz, 1 kHz and 2 kHz, where hearing is
         // usually best preserved and every headphone is most neutral.
@@ -143,7 +191,7 @@ object HearPrint {
     }
 
     /**
-     * Compensation at each test point (dB), one curve for both ears.
+     * Compensation at each test point (dB) for one ear.
      *
      * The raw rule is smoothed lightly (0.2 / 0.6 / 0.2 across neighbouring
      * test points) so one noisy tone cannot carve a spike into the music,
@@ -155,8 +203,8 @@ object HearPrint {
      *    from [TREBLE_FROM_HZ] up is on average, so the tilt can only stay
      *    level or lean brighter.
      */
-    fun compensationAtTestPoints(profile: Profile, strength: Float, preEqAtTestDb: FloatArray? = null): FloatArray {
-        val raw = rawCompensation(profile, strength, preEqAtTestDb)
+    fun compensationAtTestPoints(thresholds: FloatArray, strength: Float, preEqAtTestDb: FloatArray? = null): FloatArray {
+        val raw = rawCompensation(thresholds, strength, preEqAtTestDb)
         val n = raw.size
         val c = FloatArray(n) { i ->
             val prev = raw[(i - 1).coerceAtLeast(0)]
@@ -197,10 +245,28 @@ object HearPrint {
         }
     }
 
-    /** The 15-band curve for the live chain, same for both ears. Zeros when there is no usable profile. */
-    fun bandCurve(profile: Profile?, strength: Float, preEqAtTestDb: FloatArray? = null): FloatArray {
-        if (profile == null || !profile.complete) return FloatArray(EqBands.count)
-        return toBands(compensationAtTestPoints(profile, strength, preEqAtTestDb))
+    /** The 15-band curves for the live chain. */
+    class Curves(val left: FloatArray, val right: FloatArray) {
+        /** What both ears share: goes in with every other centred tonal curve. */
+        val mean: FloatArray get() = FloatArray(left.size) { (left[it] + right[it]) / 2f }
+        /** Left minus right: goes in with the per-channel differential. */
+        val difference: FloatArray get() = FloatArray(left.size) { left[it] - right[it] }
+    }
+
+    /** Both ears' curves, kept within [MAX_EAR_DIFF_DB] of each other. Zeros when there is no usable profile. */
+    fun bandCurves(profile: Profile?, strength: Float, preEqAtTestDb: FloatArray? = null): Curves {
+        if (profile == null || !profile.complete) return Curves(FloatArray(EqBands.count), FloatArray(EqBands.count))
+        val l = compensationAtTestPoints(profile.left, strength, preEqAtTestDb)
+        val r = compensationAtTestPoints(profile.right, strength, preEqAtTestDb)
+        for (i in l.indices) {
+            val excess = abs(l[i] - r[i]) - MAX_EAR_DIFF_DB
+            if (excess > 0f) {
+                val pull = if (l[i] > r[i]) excess / 2f else -excess / 2f
+                l[i] -= pull
+                r[i] += pull
+            }
+        }
+        return Curves(toBands(l), toBands(r))
     }
 
     private fun median(v: FloatArray): Float {
@@ -210,142 +276,39 @@ object HearPrint {
     }
 
     // ── Storage ───────────────────────────────────────────────────────
-    // "v3|takenAt|retest|t0,t1,…" (11 tones), tenths of a dB. "" = none.
-    // v2 had 9 tones (no 5 or 10 kHz); it is read back with those two filled in.
+    // "v4|takenAt|retestL|retestR|l0,…|r0,…" (11 tones per ear), tenths of a
+    // dB. "" = none. v2 (9 tones) and v3 (11) measured both ears together:
+    // they are read back as the same result for each ear.
 
     private val V2_FREQS_HZ = floatArrayOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 6000f, 8000f, 12000f)
 
     fun encode(p: Profile?): String {
         if (p == null) return ""
         fun one(v: Float) = if (v.isNaN()) "x" else (v * 10f).roundToInt().toString()
-        return "v3|${p.takenAtMillis}|${one(p.retestDb)}|${p.thresholds.joinToString(",") { one(it) }}"
+        fun ear(e: FloatArray) = e.joinToString(",") { one(it) }
+        return "v4|${p.takenAtMillis}|${one(p.retestLeftDb)}|${one(p.retestRightDb)}|${ear(p.left)}|${ear(p.right)}"
     }
 
     fun decode(s: String): Profile? = runCatching {
         if (s.isBlank()) return null
         val f = s.split('|')
-        if (f.size != 4 || (f[0] != "v3" && f[0] != "v2")) return null
         fun one(v: String) = if (v == "x") Float.NaN else v.toInt() / 10f
-        val parts = f[3].split(',').map(::one).toFloatArray()
-        val thresholds = if (f[0] == "v3") {
-            require(parts.size == TEST_FREQS_HZ.size); parts
-        } else {
-            require(parts.size == V2_FREQS_HZ.size); fromV2(parts)
+        fun list(v: String, size: Int) = v.split(',').map(::one).toFloatArray().also { require(it.size == size) }
+        val n = TEST_FREQS_HZ.size
+        when {
+            f[0] == "v4" && f.size == 6 ->
+                Profile(list(f[4], n), list(f[5], n), one(f[2]), one(f[3]), f[1].toLong())
+            (f[0] == "v3" || f[0] == "v2") && f.size == 4 -> {
+                val both = if (f[0] == "v3") list(f[3], n) else {
+                    val old = list(f[3], V2_FREQS_HZ.size)
+                    fillGaps(FloatArray(n) { i ->
+                        val at = V2_FREQS_HZ.indexOfFirst { it == TEST_FREQS_HZ[i] }
+                        if (at >= 0) old[at] else Float.NaN
+                    })
+                }
+                Profile(both, both.copyOf(), one(f[2]), one(f[2]), f[1].toLong())
+            }
+            else -> null
         }
-        Profile(thresholds, one(f[2]), f[1].toLong())
     }.getOrNull()
-
-    /**
-     * A 9-tone result on the 11-tone grid. The new points get the loss
-     * (threshold minus normal) interpolated in log frequency from their
-     * neighbours, plus their own normal threshold, so the curve it gives is
-     * the one it gave before.
-     */
-    private fun fromV2(old: FloatArray): FloatArray {
-        val oldNormal = FloatArray(V2_FREQS_HZ.size) { i -> NORMAL_THRESHOLD_DB[TEST_FREQS_HZ.indexOfFirst { it == V2_FREQS_HZ[i] }] }
-        return FloatArray(TEST_FREQS_HZ.size) { i ->
-            val hz = TEST_FREQS_HZ[i]
-            val exact = V2_FREQS_HZ.indexOfFirst { it == hz }
-            if (exact >= 0) old[exact] else {
-                val hi = V2_FREQS_HZ.indexOfFirst { it > hz }
-                val lo = hi - 1
-                val t = (ln(hz) - ln(V2_FREQS_HZ[lo])) / (ln(V2_FREQS_HZ[hi]) - ln(V2_FREQS_HZ[lo]))
-                val loss = (old[lo] - oldNormal[lo]) + ((old[hi] - oldNormal[hi]) - (old[lo] - oldNormal[lo])) * t
-                loss + NORMAL_THRESHOLD_DB[i]
-            }
-        }
-    }
-
-    /** 1 kHz retest difference, for [Profile.retestLeftDb]. */
-    fun retestDifference(first: Float, retest: Float): Float =
-        if (first.isNaN() || retest.isNaN()) Float.NaN else abs(first - retest)
-}
-
-/**
- * Békésy tracking for one tone: while the user holds the button (hears it)
- * the level falls, while they let go it rises. Each change of direction is a
- * reversal; the threshold is the mean of the reversal levels after the first
- * [discard]. Moves fast until the first reversal after the first press, then slowly.
- *
- * Pure and time-stepped ([step] with the elapsed seconds), so the audio
- * thread only reads [levelDb].
- */
-class LevelTracker(
-    startDb: Float = HearPrint.START_LEVEL_DB,
-    private val minDb: Float = HearPrint.MIN_LEVEL_DB,
-    private val maxDb: Float = HearPrint.MAX_LEVEL_DB,
-    private val fastRateDbPerSec: Float = 10f,
-    private val slowRateDbPerSec: Float = 4f,
-    private val discard: Int = 2,
-    private val reversalsNeeded: Int = 4,
-    private val maxSeconds: Float = 45f
-) {
-    @Volatile var levelDb: Float = startDb
-        private set
-    private var falling: Boolean? = null
-    private var pressed = false
-    private val reversals = ArrayList<Float>(16)
-    private val reversalTimes = ArrayList<Float>(16)
-    private var elapsed = 0f
-    /** Seconds spent pinned at the top with the button up: tone never heard. */
-    private var secondsAtCeiling = 0f
-    private var secondsAtFloor = 0f
-
-    val reversalCount: Int get() = reversals.size
-
-    /** Spread (max - min, dB) of the reversals the threshold is built from; 0 with fewer than two. */
-    val spreadDb: Float
-        get() {
-            if (reversals.size <= discard + 1) return 0f
-            val used = reversals.subList(discard, reversals.size)
-            return used.max() - used.min()
-        }
-
-    val isDone: Boolean
-        get() = reversals.size >= discard + reversalsNeeded || elapsed >= maxSeconds ||
-            secondsAtCeiling >= 4f || secondsAtFloor >= 4f
-
-    /** Never heard even at [maxDb]. */
-    val notHeard: Boolean get() = secondsAtCeiling >= 4f
-
-    /** Still held at [minDb]: the volume is too high to find this threshold. */
-    val belowRange: Boolean get() = secondsAtFloor >= 4f
-
-    fun step(heard: Boolean, dtSec: Float) {
-        if (isDone || dtSec <= 0f) return
-        elapsed += dtSec
-        val nowFalling = heard
-        // The first press is the onset, not a reversal: before it the level
-        // only crept up through the user's reaction time. Counting it switched
-        // to the slow rate for the whole way down from the start level.
-        if (falling != null && falling != nowFalling && (pressed || !nowFalling)) {
-            // Two changes closer than a finger can mean them (a bounce, a
-            // brushed screen) cancel instead of counting as two reversals.
-            if (reversals.isNotEmpty() && elapsed - reversalTimes.last() < MIN_REVERSAL_GAP_SEC) {
-                reversals.removeAt(reversals.size - 1)
-                reversalTimes.removeAt(reversalTimes.size - 1)
-            } else {
-                reversals.add(levelDb)
-                reversalTimes.add(elapsed)
-            }
-        }
-        if (heard) pressed = true
-        falling = nowFalling
-        val rate = if (reversals.isEmpty()) fastRateDbPerSec else slowRateDbPerSec
-        levelDb = (levelDb + if (nowFalling) -rate * dtSec else rate * dtSec).coerceIn(minDb, maxDb)
-        secondsAtCeiling = if (!heard && levelDb >= maxDb) secondsAtCeiling + dtSec else 0f
-        secondsAtFloor = if (heard && levelDb <= minDb) secondsAtFloor + dtSec else 0f
-    }
-
-    /** dBFS threshold; [maxDb] when never heard, [minDb] when below range, NaN with too few reversals. */
-    fun thresholdDb(): Float = when {
-        notHeard -> maxDb
-        belowRange -> minDb
-        reversals.size <= discard -> Float.NaN
-        else -> reversals.subList(discard, reversals.size).average().toFloat()
-    }
-
-    private companion object {
-        const val MIN_REVERSAL_GAP_SEC = 0.15f
-    }
 }

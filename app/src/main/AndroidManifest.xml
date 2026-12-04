@@ -71,6 +71,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="application/json" />
             </intent-filter>
+            <!-- Long-press on the Quick Settings tile opens the app here.
+                 See automation/PowerTileService. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <service android:name=".audio.JadooDspService"
@@ -93,6 +99,28 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Quick Settings tile: tap toggles the DSP master power. Shown in the
+             tile picker as "JadOO DSP". -->
+        <service android:name=".automation.PowerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="JadOO DSP"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Tasker and other automation apps. Send action
+             com.jadoo.amp.action.POWER with extra state = on | off | toggle.
+             Exported on purpose; see automation/PowerBroadcastReceiver and docs/TASKER.md. -->
+        <receiver android:name=".automation.PowerBroadcastReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.jadoo.amp.action.POWER" />
             </intent-filter>
         </receiver>
 

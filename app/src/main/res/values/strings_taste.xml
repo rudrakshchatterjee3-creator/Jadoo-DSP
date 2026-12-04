@@ -10,7 +10,7 @@
     <string name="tp_start">Start</string>
     <string name="tp_intro_headline">Now, your taste</string>
     <string name="tp_intro_body">Your hearing test tunes what your ears miss. Your taste is the other half: a few questions, then quick choices between two versions of your own music. A and B keep the voice at exactly the same level, so only the tone decides. About 3 minutes.</string>
-    <string name="tp_play_music">Play a song you know well, at your usual volume.</string>
+    <string name="tp_play_music">Play a song you know well from any app (a music app, YouTube, a file), at your usual volume, then come back here.</string>
     <string name="tp_next">Next</string>
     <string name="tp_skip">Skip</string>
     <string name="tp_back">Back</string>

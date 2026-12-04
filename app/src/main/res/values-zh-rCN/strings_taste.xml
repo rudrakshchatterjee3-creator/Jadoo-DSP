@@ -10,7 +10,7 @@
     <string name="tp_start">开始</string>
     <string name="tp_intro_headline">现在，你的口味</string>
     <string name="tp_intro_body">听力测试补偿你耳朵听不到的部分。口味是另一半：几个问题，然后在你自己音乐的两个版本之间快速选择。A 和 B 的人声始终保持完全相同的音量，只由音色本身决定。约 3 分钟。</string>
-    <string name="tp_play_music">用你平常的音量，播放一首你熟悉的歌。</string>
+    <string name="tp_play_music">在任意应用（音乐应用、YouTube、本地文件）里，用你平常的音量播放一首你熟悉的歌，然后回到这里。</string>
     <string name="tp_next">下一步</string>
     <string name="tp_skip">跳过</string>
     <string name="tp_back">返回</string>

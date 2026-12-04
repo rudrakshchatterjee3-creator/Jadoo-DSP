@@ -10,7 +10,7 @@
     <string name="tp_start">Starten</string>
     <string name="tp_intro_headline">Jetzt dein Geschmack</string>
     <string name="tp_intro_body">Der Hörtest gleicht aus, was deine Ohren verpassen. Dein Geschmack ist die andere Hälfte: ein paar Fragen, dann kurze Entscheidungen zwischen zwei Versionen deiner eigenen Musik. A und B halten die Stimme immer auf genau demselben Pegel, es entscheidet also nur der Klang. Etwa 3 Minuten.</string>
-    <string name="tp_play_music">Spiel einen Song, den du gut kennst, in deiner gewohnten Lautstärke.</string>
+    <string name="tp_play_music">Spiel einen Song, den du gut kennst, in einer beliebigen App (Musik-App, YouTube, eine Datei) in deiner gewohnten Lautstärke und komm dann hierher zurück.</string>
     <string name="tp_next">Weiter</string>
     <string name="tp_skip">Überspringen</string>
     <string name="tp_back">Zurück</string>

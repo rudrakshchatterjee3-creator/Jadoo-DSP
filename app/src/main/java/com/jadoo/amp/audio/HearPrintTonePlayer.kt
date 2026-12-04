@@ -10,7 +10,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Plays HearPrint's test tones: pulsed sine bursts in both ears at once, float PCM so
+ * Plays HearPrint's test tones: pulsed sine bursts in one ear (or both), float PCM so
  * levels down to -100 dBFS keep their shape until the system mixer.
  *
  * Pulses are 220 ms on / 160 ms off with 25 ms raised-cosine ramps: pulsed
@@ -26,7 +26,9 @@ class HearPrintTonePlayer(private val sampleRate: Int = 48_000) {
 
     @Volatile var frequencyHz: Float = 1000f
     /** Tone level in dBFS, read at each pulse onset. */
-    @Volatile var levelDb: Float = HearPrint.START_LEVEL_DB
+    @Volatile var levelDb: Float = HearPrint.VOLUME_TONE_DB
+    /** Which ear hears the tone; null = both. Read at each pulse onset. */
+    @Volatile var ear: HearTestSession.Ear? = null
     /** False = silence between steps (still running, so no start-up gap). */
     @Volatile var sounding: Boolean = false
 
@@ -76,6 +78,8 @@ class HearPrintTonePlayer(private val sampleRate: Int = 48_000) {
         var amp = 0f
         var pulseFreq = frequencyHz
         var pulseOn = false
+        var leftGain = 1f
+        var rightGain = 1f
         while (running) {
             for (i in 0 until chunk) {
                 if (pos == 0) {
@@ -84,6 +88,9 @@ class HearPrintTonePlayer(private val sampleRate: Int = 48_000) {
                     pulseFreq = frequencyHz
                     amp = 10f.pow(levelDb / 20f)
                     phase = 0.0
+                    val side = ear
+                    leftGain = if (side == HearTestSession.Ear.Right) 0f else 1f
+                    rightGain = if (side == HearTestSession.Ear.Left) 0f else 1f
                 }
                 var s = 0f
                 if (pulseOn && pos < onSamples) {
@@ -95,8 +102,8 @@ class HearPrintTonePlayer(private val sampleRate: Int = 48_000) {
                     s = amp * env * sin(phase).toFloat()
                     phase += 2.0 * PI * pulseFreq / sampleRate
                 }
-                buf[2 * i] = s
-                buf[2 * i + 1] = s
+                buf[2 * i] = s * leftGain
+                buf[2 * i + 1] = s * rightGain
                 pos = (pos + 1) % period
             }
             try {

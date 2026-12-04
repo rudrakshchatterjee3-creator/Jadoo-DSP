@@ -1,12 +1,12 @@
 package com.jadoo.amp.ui
 
+import android.content.Context
+import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -16,9 +16,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,30 +63,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -103,7 +94,8 @@ import com.jadoo.amp.R
 import com.jadoo.amp.audio.EqBands
 import com.jadoo.amp.audio.HearPrint
 import com.jadoo.amp.audio.HearPrintTonePlayer
-import com.jadoo.amp.audio.LevelTracker
+import com.jadoo.amp.audio.HearTestSession
+import com.jadoo.amp.audio.ToneRamp
 import com.jadoo.amp.ui.components.GlassPinnedLayout
 import com.jadoo.amp.ui.components.GlassSection
 import com.jadoo.amp.ui.components.GlassTopBar
@@ -141,7 +133,9 @@ class HearPrintUi(
     val onDeleteTaste: (Int) -> Unit = {},
     val isMusicPlaying: () -> Boolean = { false },
     /** The output the sound goes to; a test or A/B stops when it changes. */
-    val outputKey: String = ""
+    val outputKey: String = "",
+    /** HearPrint's left minus right, per band; see [HearPrint.Curves]. */
+    val earDiff: FloatArray = FloatArray(com.jadoo.amp.audio.EqBands.count)
 ) {
     val taste: com.jadoo.amp.audio.Taste.Profile? get() = tasteLibrary.current
 
@@ -149,34 +143,38 @@ class HearPrintUi(
     val partial: Boolean get() = profile?.complete == true && tasteLibrary.items.isEmpty()
 }
 
-private enum class HpStep { Intro, Volume, Test, Result }
+private enum class HpStep { Intro, Volume, Side, Test, Result }
 
-/** One measurement in the run: a test point (index into TEST_FREQS_HZ), or the 1 kHz repeat. */
-private data class HpItem(val point: Int, val retest: Boolean = false)
+/** What the side check found: nothing yet, the wrong ear, or both ears. */
+private enum class SideAnswer { None, Wrong, Both }
 
-private val RUN: List<HpItem> = HearPrint.ORDER.map { HpItem(it) } + HpItem(2, retest = true)
-
-/** At most this many messy tones are re-run per test, each tone at most once. */
-private const val MAX_REPEATS = 3
-
-/** Presses in the silences before the result mentions them. */
+/** Taps in the silences before the result mentions them. */
 private const val FALSE_PRESS_NOTE = 3
+
+/** "Next" ignores taps this long, so a double tap on "I hear it" can't skip the check. */
+private const val NEXT_GUARD_MS = 500L
 
 @Composable
 fun HearPrintScreen(ui: HearPrintUi, onNavigateBack: () -> Unit, onOpenTaste: () -> Unit = {}) {
     var step by remember { mutableStateOf(HpStep.Intro) }
-    var index by remember { mutableIntStateOf(0) }
-    var holding by remember { mutableStateOf(false) }
     var askStop by remember { mutableStateOf(false) }
-    val thresholds = remember { FloatArray(HearPrint.TEST_FREQS_HZ.size) { Float.NaN } }
-    var retestDb by remember { mutableStateOf(Float.NaN) }
-    var belowRangeCount by remember { mutableIntStateOf(0) }
-    var notHeardCount by remember { mutableIntStateOf(0) }
+    var session by remember { mutableStateOf(HearTestSession()) }
+    /** Bumped to start the next tone, restart this one or jump to a redo. */
+    var round by remember { mutableIntStateOf(0) }
+    var tone by remember { mutableStateOf<HearTestSession.Tone?>(null) }
+    var phase by remember { mutableStateOf(TonePhase.Waiting) }
+    var heldDb by remember { mutableStateOf(0f) }
+    var tapped by remember { mutableStateOf(false) }
+    var canNext by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<Int?>(null) }
+    var testVolume by remember { mutableIntStateOf(-1) }
     var falsePresses by remember { mutableIntStateOf(0) }
-    var attempt by remember { mutableIntStateOf(0) }
-    var repeats by remember { mutableIntStateOf(0) }
-    var lastRepeated by remember { mutableIntStateOf(-1) }
     var result by remember { mutableStateOf<HearPrint.Profile?>(null) }
+    var sideEar by remember { mutableStateOf(HearTestSession.Ear.Left) }
+    var sideAnswer by remember { mutableStateOf(SideAnswer.None) }
+    var askSkip by remember { mutableStateOf<HearTestSession.Ear?>(null) }
+    val context = LocalContext.current
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val player = remember { HearPrintTonePlayer() }
     var testing by remember { mutableStateOf(false) }
 
@@ -195,18 +193,16 @@ fun HearPrintScreen(ui: HearPrintUi, onNavigateBack: () -> Unit, onOpenTaste: ()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_STOP && (step == HpStep.Volume || step == HpStep.Test)) {
+            if (e == Lifecycle.Event.ON_STOP && (step == HpStep.Volume || step == HpStep.Side || step == HpStep.Test)) {
                 stopAudio()
-                holding = false
                 step = HpStep.Intro
-                index = 0
             }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); stopAudio() }
     }
 
-    val inTest = step == HpStep.Volume || step == HpStep.Test
+    val inTest = step == HpStep.Volume || step == HpStep.Side || step == HpStep.Test
     val close: () -> Unit = { if (inTest) askStop = true else onNavigateBack() }
     BackHandler(onBack = close)
 
@@ -218,7 +214,6 @@ fun HearPrintScreen(ui: HearPrintUi, onNavigateBack: () -> Unit, onOpenTaste: ()
     LaunchedEffect(ui.outputKey) {
         if (ui.outputKey != startOutput && step != HpStep.Intro && !outputChanged) {
             stopAudio()
-            holding = false
             result = null
             outputChanged = true
         }
@@ -237,56 +232,124 @@ fun HearPrintScreen(ui: HearPrintUi, onNavigateBack: () -> Unit, onOpenTaste: ()
     // Volume step: steady pulses at the reference level.
     LaunchedEffect(step) {
         if (step == HpStep.Volume) {
+            player.ear = null
+            player.frequencyHz = 1000f
+            player.levelDb = HearPrint.VOLUME_TONE_DB
+            player.sounding = true
+        }
+        // Side check: the same beep in one ear, picked at random so it can't be guessed.
+        if (step == HpStep.Side) {
+            player.ear = sideEar
             player.frequencyHz = 1000f
             player.levelDb = HearPrint.VOLUME_TONE_DB
             player.sounding = true
         }
     }
 
-    // The measurement loop: one tracker per item, stepped every 20 ms.
-    LaunchedEffect(step, index, attempt) {
+    askSkip?.let { ear ->
+        val name = stringResource(if (ear == HearTestSession.Ear.Left) R.string.hp_ear_left else R.string.hp_ear_right)
+        val other = stringResource(if (ear == HearTestSession.Ear.Left) R.string.hp_ear_right else R.string.hp_ear_left)
+        JadooAlertDialog(
+            onDismissRequest = { askSkip = null },
+            title = { Text(stringResource(R.string.hp_skip_title, name)) },
+            text = { Text(stringResource(R.string.hp_skip_body, other)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askSkip = null
+                    player.sounding = false
+                    session.skip(ear)
+                    phase = TonePhase.Waiting
+                    round++
+                }) { Text(stringResource(R.string.hp_skip_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { askSkip = null }) { Text(stringResource(R.string.hp_keep_going)) } }
+        )
+    }
+
+    fun volumeNow() = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+
+    // The measurement loop: one rising tone per round, stepped every 20 ms. It
+    // ends with the tone held (or not heard) and waits for the listener.
+    LaunchedEffect(step, round) {
         if (step != HpStep.Test) return@LaunchedEffect
-        val item = RUN[index]
-        val tracker = LevelTracker(startDb = HearPrint.startLevelDb(item.point, thresholds))
+        val current = session.next()
         player.sounding = false
-        // A silence of random length, so the next tone can't be anticipated by
-        // rhythm. A new press in it is a press with nothing playing.
-        val gapMs = 400 + Random.nextInt(500)
-        var waited = 0
-        var wasHolding = holding
-        while (waited < gapMs) {
-            delay(20); waited += 20
-            if (holding && !wasHolding) falsePresses++
-            wasHolding = holding
-        }
-        player.frequencyHz = HearPrint.TEST_FREQS_HZ[item.point]
-        player.levelDb = tracker.levelDb
-        player.sounding = true
-        var last = System.nanoTime()
-        while (!tracker.isDone) {
-            delay(20)
-            val now = System.nanoTime()
-            tracker.step(holding, (now - last) / 1e9f)
-            last = now
-            player.levelDb = tracker.levelDb
-        }
-        player.sounding = false
-        // Answers all over the place on this tone: run it once more.
-        if (tracker.spreadDb > HearPrint.REPEAT_SPREAD_DB && repeats < MAX_REPEATS && lastRepeated != index) {
-            repeats++; lastRepeated = index; attempt++
+        if (current == null) {
+            stopAudio()
+            result = session.profile(System.currentTimeMillis())
+            step = HpStep.Result
             return@LaunchedEffect
         }
-        val t = tracker.thresholdDb()
-        if (tracker.belowRange) belowRangeCount++
-        if (tracker.notHeard) notHeardCount++
-        if (item.retest) retestDb = HearPrint.retestDifference(thresholds[2], t) else thresholds[item.point] = t
-        val next = index + 1
-        if (next >= RUN.size) {
-            stopAudio()
-            holding = false
-            result = HearPrint.Profile(thresholds.copyOf(), retestDb, System.currentTimeMillis())
-            step = HpStep.Result
-        } else index = next
+        tone = current
+        canNext = false
+        notice = null
+        var lowerBy = 0f
+        while (true) {
+            phase = TonePhase.Waiting
+            tapped = false
+            // A silence of random length, so the next tone can't be anticipated
+            // by rhythm. A tap in it is a tap with nothing playing.
+            val gapMs = 400 + Random.nextInt(900)
+            var waited = 0
+            while (waited < gapMs) {
+                delay(20); waited += 20
+                if (tapped) {
+                    tapped = false; waited = 0; falsePresses++
+                    notice = R.string.hp_notice_false
+                }
+            }
+            val ramp = ToneRamp((session.startLevelDb(current) - lowerBy).coerceAtLeast(HearPrint.MIN_LEVEL_DB))
+            player.ear = current.ear
+            player.frequencyHz = HearPrint.TEST_FREQS_HZ[current.point]
+            player.levelDb = ramp.levelDb
+            player.sounding = true
+            phase = TonePhase.Rising
+            var last = System.nanoTime()
+            while (!ramp.held && !ramp.notHeard) {
+                delay(20)
+                val now = System.nanoTime()
+                val dt = (now - last) / 1e9f
+                last = now
+                // Every reading must be taken at the same volume. A changed
+                // volume stops the tone until it is put back; never raise it here.
+                if (volumeNow() != testVolume) {
+                    player.sounding = false
+                    tapped = false
+                    notice = R.string.hp_notice_volume
+                    continue
+                }
+                if (notice == R.string.hp_notice_volume) notice = null
+                player.sounding = true
+                if (tapped) ramp.hold() else ramp.step(dt)
+                player.levelDb = ramp.levelDb
+            }
+            if (ramp.early && lowerBy == 0f) {
+                player.sounding = false
+                lowerBy = HearPrint.EARLY_RESTART_DB
+                notice = R.string.hp_notice_early
+                continue
+            }
+            heldDb = if (ramp.held) ramp.levelDb else HearPrint.MAX_LEVEL_DB
+            phase = if (ramp.held) TonePhase.Held else TonePhase.NotHeard
+            break
+        }
+        // A held tone keeps playing so it can be checked before "Next".
+        if (phase == TonePhase.NotHeard) player.sounding = false
+        delay(NEXT_GUARD_MS)
+        canNext = true
+    }
+
+    val redo: (HearTestSession.Tone) -> Unit = redo@{ t ->
+        if (step == HpStep.Result) {
+            // The result's redo is measured at the volume the run was set to.
+            if (!startAudio()) return@redo
+            result = null
+        }
+        player.sounding = false
+        session.redo(t)
+        phase = TonePhase.Waiting
+        step = HpStep.Test
+        round++
     }
 
     val glass = LocalUiStyle.current == UiStyle.LiquidGlass
@@ -318,15 +381,61 @@ fun HearPrintScreen(ui: HearPrintUi, onNavigateBack: () -> Unit, onOpenTaste: ()
                 ) { s ->
                     when (s) {
                         HpStep.Intro -> IntroStep(ui.onSpeaker) {
-                            index = 0; belowRangeCount = 0; notHeardCount = 0; retestDb = Float.NaN
-                            falsePresses = 0; repeats = 0; lastRepeated = -1
-                            thresholds.fill(Float.NaN)
+                            session = HearTestSession()
+                            falsePresses = 0; tone = null; phase = TonePhase.Waiting
                             if (startAudio()) step = HpStep.Volume
                         }
-                        HpStep.Volume -> VolumeStep { step = HpStep.Test }
-                        HpStep.Test -> TestStep(index, RUN.size, holding) { holding = it }
+                        HpStep.Volume -> VolumeStep {
+                            sideEar = if (Random.nextBoolean()) HearTestSession.Ear.Left else HearTestSession.Ear.Right
+                            sideAnswer = SideAnswer.None
+                            step = HpStep.Side
+                        }
+                        HpStep.Side -> SideStep(
+                            answer = sideAnswer,
+                            mixing = remember { channelMixingOn(context, audioManager) },
+                            onAnswer = { heard ->
+                                when {
+                                    heard == sideEar -> {
+                                        player.sounding = false
+                                        testVolume = volumeNow(); round++; step = HpStep.Test
+                                    }
+                                    heard == null -> sideAnswer = SideAnswer.Both
+                                    else -> sideAnswer = SideAnswer.Wrong
+                                }
+                            },
+                            onRetry = {
+                                sideEar = if (Random.nextBoolean()) HearTestSession.Ear.Left else HearTestSession.Ear.Right
+                                player.ear = sideEar
+                                sideAnswer = SideAnswer.None
+                            },
+                            onContinue = {
+                                player.sounding = false
+                                testVolume = volumeNow(); round++; step = HpStep.Test
+                            }
+                        )
+                        HpStep.Test -> tone?.let { t ->
+                            HearPrintTestStep(
+                                session, t, phase, canNext, notice,
+                                onMain = {
+                                    if (phase == TonePhase.Waiting || phase == TonePhase.Rising) tapped = true
+                                    else {
+                                        player.sounding = false
+                                        session.submit(t, heldDb)
+                                        phase = TonePhase.Waiting
+                                        round++
+                                    }
+                                },
+                                onAgain = { player.sounding = false; phase = TonePhase.Waiting; round++ },
+                                onRedo = redo,
+                                // Only while the other ear can still give a result.
+                                onSkipEar = if (HearTestSession.Ear.values().none { session.isSkipped(it) }) {
+                                    { askSkip = t.ear }
+                                } else null
+                            )
+                        }
                         HpStep.Result -> result?.let { r ->
-                            ResultStep(r, belowRangeCount, notHeardCount, falsePresses,
+                            ResultStep(r, session, falsePresses,
+                                onRedo = redo,
                                 onSave = { ui.onSave(r); onNavigateBack() },
                                 onSaveAndTaste = { ui.onSave(r); onNavigateBack(); onOpenTaste() },
                                 onRetake = { result = null; step = HpStep.Intro })
@@ -477,107 +586,82 @@ private fun IntroStep(onSpeaker: Boolean, onStart: () -> Unit) {
     }
 }
 
+/**
+ * Things that send one channel into both ears, which makes a per-ear test
+ * meaningless: Android's Mono audio (accessibility) and spatial audio for
+ * this kind of stream. Either can be on without the user knowing.
+ */
+private fun channelMixingOn(context: Context, am: AudioManager): Int? {
+    val mono = runCatching {
+        android.provider.Settings.System.getInt(context.contentResolver, "master_mono", 0) == 1
+    }.getOrDefault(false)
+    if (mono) return R.string.hp_side_mono_on
+    if (android.os.Build.VERSION.SDK_INT >= 32) {
+        val spatial = runCatching {
+            val s = am.spatializer
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()
+            val format = android.media.AudioFormat.Builder()
+                .setEncoding(android.media.AudioFormat.ENCODING_PCM_FLOAT)
+                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO)
+                .setSampleRate(48_000).build()
+            s.isAvailable && s.isEnabled && s.canBeSpatialized(attrs, format)
+        }.getOrDefault(false)
+        if (spatial) return R.string.hp_side_spatial_on
+    }
+    return null
+}
+
+/**
+ * A beep in one ear, and the listener says which. It catches headphones worn
+ * the wrong way round, and Mono or spatial audio sending the beep to both ears.
+ */
+@Composable
+private fun SideStep(
+    answer: SideAnswer,
+    @androidx.annotation.StringRes mixing: Int?,
+    onAnswer: (HearTestSession.Ear?) -> Unit,
+    onRetry: () -> Unit,
+    onContinue: () -> Unit
+) {
+    StepLayout(footer = {
+        if (answer == SideAnswer.None) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onAnswer(HearTestSession.Ear.Left) }, shape = CircleShape,
+                       modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.hp_side_left)) }
+                Button(onClick = { onAnswer(null) }, shape = CircleShape,
+                       modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.hp_side_both)) }
+                Button(onClick = { onAnswer(HearTestSession.Ear.Right) }, shape = CircleShape,
+                       modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.hp_side_right)) }
+            }
+        } else {
+            PrimaryButton(stringResource(R.string.hp_side_retry), onClick = onRetry)
+            if (answer == SideAnswer.Both) {
+                TextButton(onClick = onContinue, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.hp_side_continue))
+                }
+            }
+        }
+    }) {
+        Hero(Icons.Default.Headphones, pulsing = true)
+        Headline(stringResource(R.string.hp_side_headline))
+        Body(stringResource(R.string.hp_side_body))
+        Spacer(Modifier.height(16.dp))
+        when (answer) {
+            SideAnswer.Wrong -> Note(Icons.Default.Info, stringResource(R.string.hp_side_swapped), warn = true)
+            SideAnswer.Both -> Note(Icons.Default.Info, stringResource(mixing ?: R.string.hp_side_both_warn), warn = true)
+            SideAnswer.None -> if (mixing != null) Note(Icons.Default.Info, stringResource(mixing), warn = true)
+        }
+    }
+}
+
 @Composable
 private fun VolumeStep(onDone: () -> Unit) {
     StepLayout(footer = { PrimaryButton(stringResource(R.string.hp_volume_done), onClick = onDone) }) {
         Hero(Icons.AutoMirrored.Filled.VolumeUp, pulsing = true)
         Headline(stringResource(R.string.hp_volume_headline))
         Body(stringResource(R.string.hp_volume_body))
-    }
-}
-
-/**
- * The hold button inside a ring of one segment per tone. The only things that
- * move with the user's finger are the button and its ripples: nothing on
- * screen ever follows the tone itself, or the eyes would answer for the ears.
- */
-@Composable
-private fun TestStep(index: Int, total: Int, holding: Boolean, onHold: (Boolean) -> Unit) {
-    val motion = JadooTheme.motion
-    val haptics = LocalHapticFeedback.current
-    val primary = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.outlineVariant
-    val press by animateFloatAsState(if (holding) 0.94f else 1f, motion.expressive, label = "hp_press")
-    val held by animateFloatAsState(if (holding) 1f else 0f, motion.standard, label = "hp_held")
-    val fill by animateColorAsState(
-        if (holding) primary else MaterialTheme.colorScheme.primaryContainer,
-        motion.fastSpec(), label = "hp_fill")
-    val transition = rememberInfiniteTransition(label = "hp_ring")
-    val drift by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "ripple")
-    val beat by transition.animateFloat(0.45f, 1f,
-        infiniteRepeatable(tween(900), repeatMode = androidx.compose.animation.core.RepeatMode.Reverse), label = "beat")
-    val label = stringResource(if (holding) R.string.hp_hearing else R.string.hp_hold)
-    val stateText = stringResource(if (holding) R.string.hp_state_pressed else R.string.hp_state_released)
-    val counter = stringResource(R.string.hp_progress, index + 1, total)
-
-    StepLayout(scroll = false) {
-        Text(counter, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite; heading() })
-        Spacer(Modifier.height(24.dp))
-        Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val stroke = 6.dp.toPx()
-                val ringR = size.minDimension / 2 - stroke
-                val gap = 7f
-                val sweep = 360f / total - gap
-                for (i in 0 until total) {
-                    val color = when {
-                        i < index -> primary
-                        i == index -> primary.copy(alpha = if (motion.enabled) beat else 1f)
-                        else -> track
-                    }
-                    drawArc(color, startAngle = -90f + i * 360f / total + gap / 2, sweepAngle = sweep, useCenter = false,
-                        topLeft = Offset(center.x - ringR, center.y - ringR), size = Size(ringR * 2, ringR * 2),
-                        style = Stroke(stroke, cap = StrokeCap.Round))
-                }
-                if (held > 0.01f && motion.enabled) {
-                    val from = 100.dp.toPx()
-                    val to = ringR - 14.dp.toPx()
-                    repeat(2) { i ->
-                        val t = (drift + i * 0.5f) % 1f
-                        drawCircle(primary.copy(alpha = (1f - t) * 0.40f * held), radius = from + (to - from) * t,
-                            style = Stroke(2.dp.toPx()))
-                    }
-                }
-            }
-            Box(
-                Modifier
-                    .size(200.dp)
-                    .scale(press)
-                    .clip(CircleShape)
-                    .background(fill)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = label
-                        stateDescription = stateText
-                        // TalkBack users double-tap-and-hold; a plain double tap toggles.
-                        onClick { onHold(!holding); true }
-                    }
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            onHold(true)
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            waitForUpOrCancellation()
-                            onHold(false)
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Hearing, null, modifier = Modifier.size(44.dp),
-                         tint = if (holding) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                         textAlign = TextAlign.Center,
-                         color = if (holding) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-                         modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp))
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.hp_test_body), style = MaterialTheme.typography.bodyMedium,
-             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-             modifier = Modifier.padding(horizontal = 16.dp))
     }
 }
 
@@ -598,14 +682,19 @@ internal fun Note(icon: ImageVector, text: String, warn: Boolean) {
 @Composable
 private fun ResultStep(
     profile: HearPrint.Profile,
-    belowRange: Int,
-    notHeard: Int,
+    session: HearTestSession,
     falsePresses: Int,
+    onRedo: (HearTestSession.Tone) -> Unit,
     onSave: () -> Unit,
     onSaveAndTaste: () -> Unit,
     onRetake: () -> Unit
 ) {
-    val curve = HearPrint.bandCurve(profile, HearPrint.DEFAULT_STRENGTH)
+    val curves = HearPrint.bandCurves(profile, HearPrint.DEFAULT_STRENGTH)
+    val played = HearTestSession.Ear.values().filter { !session.isSkipped(it) }
+        .flatMap { ear -> HearPrint.ORDER.map { HearTestSession.Tone(ear, it) } }
+    val belowRange = played.count { session.value(it) <= HearPrint.MIN_LEVEL_DB + 0.5f }
+    val notHeard = played.count { session.value(it) >= HearPrint.MAX_LEVEL_DB - 0.5f }
+    val rechecked = played.any { it.point != HearPrint.CHECK_POINT && session.readingCount(it) > 1 }
     StepLayout(footer = {
         if (profile.complete) {
             PrimaryButton(stringResource(R.string.tp_save_and_taste), onClick = onSaveAndTaste)
@@ -620,8 +709,15 @@ private fun ResultStep(
         Headline(stringResource(R.string.hp_result_headline))
         Body(stringResource(R.string.hp_result_body))
         Spacer(Modifier.height(24.dp))
-        GlassSection { HearPrintChart(curve, Modifier.fillMaxWidth().height(200.dp)) }
+        GlassSection {
+            HearPrintChart(curves.left, Modifier.fillMaxWidth().height(200.dp), other = curves.right)
+            EarLegend()
+        }
         Spacer(Modifier.height(8.dp))
+        if (rechecked) Note(Icons.Default.Info, stringResource(R.string.hp_note_rechecked), warn = false)
+        if (HearTestSession.Ear.values().any { session.isSkipped(it) }) {
+            Note(Icons.Default.Info, stringResource(R.string.hp_note_one_ear), warn = false)
+        }
         if (!profile.complete) Note(Icons.Default.Info, stringResource(R.string.hp_note_incomplete), warn = true)
         if (belowRange >= 2) Note(Icons.Default.Info, stringResource(R.string.hp_note_volume_high), warn = true)
         if (notHeard > 0) Note(Icons.Default.Info, stringResource(R.string.hp_note_not_heard), warn = true)
@@ -630,17 +726,31 @@ private fun ResultStep(
         if (profile.complete && profile.reliable && belowRange < 2 && notHeard == 0 && falsePresses < FALSE_PRESS_NOTE) {
             Note(Icons.Default.CheckCircle, stringResource(R.string.hp_note_steady), warn = false)
         }
+        PitchPicker(session, current = null, onRedo = onRedo)
+    }
+}
+
+/** Which line is which ear on [HearPrintChart]. */
+@Composable
+internal fun EarLegend() {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+        Text("— " + stringResource(R.string.hp_ear_left), style = MaterialTheme.typography.labelMedium,
+             color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(16.dp))
+        Text("- - " + stringResource(R.string.hp_ear_right), style = MaterialTheme.typography.labelMedium,
+             color = MaterialTheme.colorScheme.tertiary)
     }
 }
 
 /**
- * The curve JadOO applies to both ears, on a log-frequency axis: a smooth
- * line over a soft fill, the zero line, four frequency marks and a dot on the
- * biggest lift. It morphs when the curve changes and draws in left to right
- * the first time it appears (reduced motion: neither).
+ * The curve JadOO applies, on a log-frequency axis: a smooth line over a soft
+ * fill (the left ear), a dashed one for the right ear when given as [other],
+ * the zero line, four frequency marks and a dot on the left line's biggest
+ * lift. It morphs when the curve changes and draws in left to right the first
+ * time it appears (reduced motion: neither).
  */
 @Composable
-fun HearPrintChart(curve: FloatArray, modifier: Modifier = Modifier) {
+fun HearPrintChart(curve: FloatArray, modifier: Modifier = Modifier, other: FloatArray? = null) {
     val motion = JadooTheme.motion
     val freqs = EqBands.frequencies
     val n = freqs.size
@@ -668,7 +778,9 @@ fun HearPrintChart(curve: FloatArray, modifier: Modifier = Modifier) {
     }
     LaunchedEffect(Unit) { if (motion.enabled) reveal.animateTo(1f, tween(900)) }
 
-    val maxLift = target.maxOrNull() ?: 0f
+    val second = other?.takeIf { it.size == n }
+    val secondColor = MaterialTheme.colorScheme.tertiary
+    val maxLift = maxOf(target.maxOrNull() ?: 0f, second?.maxOrNull() ?: 0f)
     val description = stringResource(R.string.hp_chart_cd, String.format(java.util.Locale.US, "%.1f", maxLift))
 
     Canvas(modifier.semantics(mergeDescendants = true) { contentDescription = description }) {
@@ -708,6 +820,15 @@ fun HearPrintChart(curve: FloatArray, modifier: Modifier = Modifier) {
             drawPath(fillPath, Brush.verticalGradient(
                 listOf(line.copy(alpha = 0.32f), line.copy(alpha = 0.0f)), startY = plotTop, endY = y(0f)))
             drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (second != null) {
+                val rightPath = Path()
+                (0 until n).filter { freqs[it] >= 100f }.forEachIndexed { k, i ->
+                    if (k == 0) rightPath.moveTo(x(freqs[i]), y(second[i])) else rightPath.lineTo(x(freqs[i]), y(second[i]))
+                }
+                drawPath(rightPath, secondColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
+            }
         }
 
         val peak = (0 until n).filter { freqs[it] >= 100f }.maxByOrNull { value(it) }

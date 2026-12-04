@@ -420,6 +420,8 @@ class MainActivity : ComponentActivity() {
         val hearPrintProfile by audioService?.hearPrintProfile?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
         val hearPrintCurve by audioService?.hearPrintCurveFlow?.collectAsState(initial = FloatArray(EqBands.count))
             ?: remember { mutableStateOf(FloatArray(EqBands.count)) }
+        val hearPrintEarDiff by audioService?.hearPrintEarDiffFlow?.collectAsState(initial = FloatArray(EqBands.count))
+            ?: remember { mutableStateOf(FloatArray(EqBands.count)) }
         val tasteLibrary by audioService?.tasteLibrary?.collectAsState(initial = com.jadoo.amp.audio.Taste.Library())
             ?: remember { mutableStateOf(com.jadoo.amp.audio.Taste.Library()) }
         val tasteCurve by audioService?.tasteCurveFlow?.collectAsState(initial = FloatArray(EqBands.count))
@@ -597,6 +599,7 @@ class MainActivity : ComponentActivity() {
                     strength = hearPrintStrength,
                     profile = hearPrintProfile,
                     curve = hearPrintCurve,
+                    earDiff = hearPrintEarDiff,
                     onSpeaker = currentOutputDevice == "Phone Speaker",
                     onEnabledChange = service::setHearPrintEnabled,
                     onStrengthChange = service::setHearPrintStrength,

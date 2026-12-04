@@ -3427,8 +3427,12 @@ private fun HearPrintRow(
                 TextButton(onClick = { onOpenTaste(null) }) { Text(stringResource(R.string.tp_add)) }
             }
         }
-        HearPrintChart(FloatArray(ui.curve.size) { ui.curve[it] + (ui.tasteCurve.getOrNull(it) ?: 0f) },
-                       Modifier.fillMaxWidth().height(150.dp))
+        fun ear(sign: Float) = FloatArray(ui.curve.size) {
+            ui.curve[it] + sign * (ui.earDiff.getOrNull(it) ?: 0f) / 2f + (ui.tasteCurve.getOrNull(it) ?: 0f)
+        }
+        val twoEars = ui.earDiff.any { kotlin.math.abs(it) >= 0.05f }
+        HearPrintChart(ear(1f), Modifier.fillMaxWidth().height(150.dp), other = if (twoEars) ear(-1f) else null)
+        if (twoEars) EarLegend()
         if (lib.items.isNotEmpty()) {
             Text(stringResource(R.string.tp_profiles), style = MaterialTheme.typography.labelLarge,
                  color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { heading() })

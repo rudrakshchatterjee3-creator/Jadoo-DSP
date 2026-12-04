@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hp_help_body">HearPrint joue de petits bips à onze hauteurs, de 250 Hz à 12 kHz, et trouve pour chacune le niveau le plus faible que tu entends encore. Il remonte ensuite les zones que tu entends moins, d’environ la moitié de l’écart avec une oreille typique.
+    <string name="hp_help_body">HearPrint teste chaque oreille séparément. À huit hauteurs, de 250 Hz à 10 kHz, un petit bip commence inaudible et monte lentement ; touche l’écran dès que tu l’entends. JadOO complète les hauteurs intermédiaires et remonte les zones que tu entends moins, d’environ la moitié de l’écart avec une oreille typique.
 
-Le son ne devient jamais plus sombre : les aigus ne sont jamais coupés, et les graves ne reçoivent jamais plus de relevé que les aigus.
+Si une réponse ressemble à une erreur (loin des hauteurs voisines ou de ton autre oreille), JadOO rejoue ce bip et garde la réponse qui se répète. Une vérification rapide au début s’assure que chaque bip n’atteint qu’une oreille. Tu peux aussi refaire toi-même n’importe quelle hauteur, ou passer une oreille (un seul écouteur) : le résultat de l’autre oreille sert alors pour les deux.
 
-Les deux oreilles entendent la même courbe, l’image stéréo reste donc stable. Elle n’est enregistrée que pour cette sortie et mesure tes oreilles et tes écouteurs ensemble. Si AutoEQ est activé, il s’occupe de la part des écouteurs.
+Le son ne devient jamais plus sombre : les aigus ne sont jamais coupés, et les graves ne reçoivent jamais plus de relevé que les aigus. Les deux oreilles peuvent recevoir des courbes légèrement différentes (4 dB d’écart au plus), mais leur niveau global reste le même, l’image stéréo reste donc stable. Elle n’est enregistrée que pour cette sortie et mesure tes oreilles et tes écouteurs ensemble. Si AutoEQ est activé, il s’occupe de la part des écouteurs.
 
 **Profil de goût :** quelques questions, puis des comparaisons A/B sur ta propre musique. La voix reste au même niveau dans les deux : tu choisis le timbre, pas le volume.
 
 C’est un réglage sonore, pas un test auditif, et il ne dit rien de médical sur ton audition.</string>
     <string name="hp_sub_speaker">Pour casque et écouteurs uniquement</string>
-    <string name="hp_sub_none">Adapter JadOO à ses oreilles en 90 secondes environ</string>
+    <string name="hp_sub_none">Adapter JadOO à chaque oreille en deux minutes environ</string>
     <string name="hp_sub_on">Adapté à vos oreilles</string>
     <string name="hp_sub_off">HearPrint enregistré mais désactivé</string>
     <string name="hp_strength">Intensité</string>
     <string name="hp_retake">Refaire le test auditif</string>
     <string name="hp_delete">Supprimer</string>
-    <string name="hp_delete_title">Supprimer le HearPrint ?</string>
+    <string name="hp_delete_title">Supprimer le HearPrint ?</string>
     <string name="hp_delete_body">La courbe de ce casque est supprimée. Le test peut être refait à tout moment.</string>
-    <string name="hp_stop_title">Arrêter le test ?</string>
+    <string name="hp_stop_title">Arrêter le test ?</string>
     <string name="hp_stop_body">Rien n’est enregistré et le son revient à la normale.</string>
     <string name="hp_stop_confirm">Arrêter</string>
     <string name="hp_keep_going">Continuer</string>
     <string name="hp_cd_stop">Arrêter le test</string>
     <string name="hp_intro_headline">Votre HearPrint</string>
-    <string name="hp_intro_body">Chaque personne entend différemment, et chaque casque sonne différemment. En 90 secondes environ, JadOO apprend comment chaque partie du son est perçue et s’y adapte.</string>
+    <string name="hp_intro_body">Chaque personne entend différemment, et chaque casque sonne différemment. En deux minutes environ, oreille gauche puis droite, JadOO apprend comment chaque partie du son est perçue et s’y adapte.</string>
     <string name="hp_check_headphones">Porter le casque dans le bon sens</string>
     <string name="hp_check_quiet">Choisir un endroit calme</string>
     <string name="hp_check_music">La musique est mise en pause pendant le test</string>
@@ -34,22 +34,47 @@ C’est un réglage sonore, pas un test auditif, et il ne dit rien de médical s
     <string name="hp_volume_headline">Régler le volume</string>
     <string name="hp_volume_body">Des bips doivent maintenant être audibles. Utiliser les boutons de volume pour qu’ils soient faibles mais nets, comme une conversation calme. Garder ce volume pendant tout le test.</string>
     <string name="hp_volume_done">C’est bon</string>
-    <string name="hp_progress">Son %1$d sur %2$d</string>
-    <string name="hp_test_body">Maintenir le bouton tant que les bips sont audibles. Relâcher dès qu’ils disparaissent. Ils reviennent, c’est normal.</string>
-    <string name="hp_hearing">Audible</string>
-    <string name="hp_hold">Maintenir tant que les bips sont audibles</string>
-    <string name="hp_state_pressed">Appuyé</string>
-    <string name="hp_state_released">Relâché</string>
+    <string name="hp_side_headline">Quelle oreille ?</string>
+    <string name="hp_side_body">Où le bip est-il entendu maintenant ?</string>
+    <string name="hp_side_left">Gauche</string>
+    <string name="hp_side_both">Les deux</string>
+    <string name="hp_side_right">Droite</string>
+    <string name="hp_side_retry">Vérifier à nouveau</string>
+    <string name="hp_side_continue">Continuer quand même</string>
+    <string name="hp_side_swapped">Le bip était dans l’autre oreille. Le casque est peut-être à l’envers : l’inverser et vérifier à nouveau.</string>
+    <string name="hp_side_both_warn">Le bip n’était que dans une oreille. S’il est entendu des deux côtés, quelque chose mélange les deux canaux et chaque oreille ne peut pas être mesurée seule. Vérifier l’audio mono et l’audio spatial dans les paramètres.</string>
+    <string name="hp_side_mono_on">L’audio mono est activé dans les paramètres d’accessibilité. Il envoie chaque bip aux deux oreilles, donc chaque oreille ne peut pas être mesurée seule. Le désactiver pour le test.</string>
+    <string name="hp_side_spatial_on">L’audio spatial est activé pour ce casque. Il peut envoyer un bip aux deux oreilles. Le désactiver pour le test si le bip est entendu des deux côtés.</string>
+    <string name="hp_skip_ear">Passer : %1$s</string>
+    <string name="hp_skip_title">Passer : %1$s ?</string>
+    <string name="hp_skip_body">Pour un seul écouteur ou une oreille qui ne peut pas participer. Le résultat de l’autre côté (%1$s) sert pour les deux.</string>
+    <string name="hp_skip_confirm">Passer</string>
+    <string name="hp_note_one_ear">Une seule oreille a été testée, sa courbe sert donc pour les deux.</string>
+    <string name="hp_ear_left">Oreille gauche</string>
+    <string name="hp_ear_right">Oreille droite</string>
+    <string name="hp_progress_ear">%1$s · son %2$d sur %3$d</string>
+    <string name="hp_checking">%1$s · encore une vérification</string>
+    <string name="hp_i_hear">Je l’entends</string>
+    <string name="hp_next">Suivant</string>
+    <string name="hp_again">Rejouer celui-ci</string>
+    <string name="hp_listen">Un bip commence inaudible et monte lentement. Toucher dès qu’il devient tout juste audible.</string>
+    <string name="hp_held">Il reste à ce niveau. Toujours audible, faiblement ? Toucher Suivant. Pas sûr ? Le rejouer.</string>
+    <string name="hp_not_heard_now">Pas entendu, même au niveau le plus fort. Ce n’est pas grave : toucher Suivant.</string>
+    <string name="hp_notice_false">Cette touche est venue avant le bip. L’attendre.</string>
+    <string name="hp_notice_early">C’était très rapide. Le voici encore une fois, en partant plus bas.</string>
+    <string name="hp_notice_volume">Le volume a changé. Le remettre où il était réglé et le bip reprend.</string>
+    <string name="hp_redo_hint">Touché par erreur ? Toucher une hauteur terminée pour la refaire.</string>
     <string name="hp_result_headline">Votre HearPrint est prêt</string>
-    <string name="hp_result_body">Voici comment JadOO règle votre son, à l’identique pour les deux oreilles. Vers le haut : une partie moins bien entendue est relevée.</string>
-    <string name="hp_note_volume_high">Beaucoup de sons étaient encore entendus au niveau le plus faible. Le volume était sans doute élevé : le baisser de quelques crans et refaire le test pour un résultat plus précis.</string>
+    <string name="hp_result_body">Voici comment JadOO règle votre son, une ligne par oreille. Vers le haut : une partie moins bien entendue est relevée.</string>
+    <string name="hp_note_volume_high">Beaucoup de sons étaient entendus dès le début. Le volume était sans doute élevé : le baisser de quelques crans et refaire le test pour un résultat plus précis.</string>
     <string name="hp_note_not_heard">Certains sons n’ont pas été entendus, même au niveau le plus fort. JadOO ne les relève que jusqu’à sa limite de sécurité.</string>
-    <string name="hp_note_unsteady">Les deux mesures à la même hauteur diffèrent. Une pièce plus calme ou un nouveau test peut donner un résultat plus stable.</string>
+    <string name="hp_note_unsteady">Les deux mesures à 1 kHz diffèrent. Une pièce plus calme ou un nouveau test peut donner un résultat plus stable.</string>
+    <string name="hp_note_rechecked">Quelques réponses ressemblaient à des erreurs : ces bips ont été rejoués et la réponse qui se répétait a été gardée.</string>
     <string name="hp_note_steady">Les réponses étaient cohérentes.</string>
     <string name="hp_save">Enregistrer et activer</string>
-    <string name="hp_chart_cd">Votre courbe HearPrint, identique pour les deux oreilles : jusqu’à %1$s dB de relèvement</string>
-    <string name="hp_note_incomplete">Certains sons n’ont pas reçu de réponse stable, rien n’a donc été enregistré. Réessayer dans un endroit plus calme et relâcher dès que les bips disparaissent.</string>
-    <string name="hp_note_false_presses">Le bouton a été pressé plusieurs fois alors que rien ne jouait. Cela peut brouiller le résultat ; une pièce plus calme aide.</string>
+    <string name="hp_chart_cd">Vos courbes HearPrint pour l’oreille gauche et droite : jusqu’à %1$s dB de relèvement</string>
+    <string name="hp_note_incomplete">Certains sons n’ont pas reçu de réponse, rien n’a donc été enregistré. Réessayer dans un endroit plus calme.</string>
+    <string name="hp_note_false_presses">L’écran a été touché plusieurs fois alors que rien ne jouait. Cela peut brouiller le résultat ; une pièce plus calme aide.</string>
     <string name="hp_output_changed_title">Sortie modifiée</string>
     <string name="hp_output_changed_body">Le son est passé sur une autre sortie, cette session a donc été arrêtée. Rien n’a été enregistré. Recommencez sur la sortie que vous voulez régler.</string>
     <string name="hp_output_changed_ok">OK</string>

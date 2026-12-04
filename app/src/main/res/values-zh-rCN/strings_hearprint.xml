@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hp_help_body">HearPrint 会在 250 Hz 到 12 kHz 的十一个音高上播放轻柔的提示音，找出你在每个音高上仍能听到的最小音量。然后把你听得较弱的部分提升约一半的差距（相对典型听力）。
+    <string name="hp_help_body">HearPrint 会分别测试每只耳朵。在 250 Hz 到 10 kHz 的八个音高上，轻柔的提示音从听不见开始慢慢变响；一听到就点一下。JadOO 会补全中间的音高，并把你听得较弱的部分提升约一半的差距（相对典型听力）。
 
-它不会让声音变暗：高频从不被削弱，低音的提升也永远不会超过高频。
+如果某次点击看起来像失误（与相邻音高或另一只耳朵差得很远），JadOO 会重放这个音，并保留重复出现的结果。开始前会快速确认每个提示音只到达一只耳朵。你也可以自己重测任何音高，或跳过一只耳朵（只用一只耳机时），两边都将使用另一只耳朵的结果。
 
-两只耳朵听到的是同一条曲线，立体声像不会偏移。结果只为当前输出保存，它测量的是你的耳朵和耳机的综合效果。如果开启了 AutoEQ，耳机部分交给 AutoEQ 处理。
+它不会让声音变暗：高频从不被削弱，低音的提升也永远不会超过高频。两只耳朵的曲线可以略有不同（最多相差 4 dB），但整体音量保持一致，所以立体声像不会偏移。结果只为当前输出保存，它测量的是你的耳朵和耳机的综合效果。如果开启了 AutoEQ，耳机部分交给 AutoEQ 处理。
 
 **口味档案：**几个问题，然后在你自己的音乐上做 A/B 选择。两个版本的人声音量相同，所以你选的是音色，不是音量。
 
 这是声音设置，不是听力测试，它不能告诉你任何医学上的听力信息。</string>
     <string name="hp_sub_speaker">仅适用于耳机</string>
-    <string name="hp_sub_none">约 90 秒，让 JadOO 适配你的耳朵</string>
+    <string name="hp_sub_none">约两分钟，让 JadOO 适配你的每只耳朵</string>
     <string name="hp_sub_on">已适配你的耳朵</string>
     <string name="hp_sub_off">HearPrint 已保存，但已关闭</string>
     <string name="hp_strength">强度</string>
@@ -24,7 +24,7 @@
     <string name="hp_keep_going">继续</string>
     <string name="hp_cd_stop">停止测试</string>
     <string name="hp_intro_headline">你的 HearPrint</string>
-    <string name="hp_intro_body">每个人的听觉都不同，每副耳机的声音也不同。约 90 秒内，JadOO 会了解你如何听到声音的各个部分，并为你调校。</string>
+    <string name="hp_intro_body">每个人的听觉都不同，每副耳机的声音也不同。约两分钟内，先左耳后右耳，JadOO 会了解你如何听到声音的各个部分，并为你调校。</string>
     <string name="hp_check_headphones">正确佩戴耳机（左右不要戴反）</string>
     <string name="hp_check_quiet">找一个安静的地方</string>
     <string name="hp_check_music">测试期间音乐会暂停</string>
@@ -34,22 +34,47 @@
     <string name="hp_volume_headline">调整音量</string>
     <string name="hp_volume_body">现在你应该能听到提示音。用音量键调到轻柔但清晰，就像安静的交谈。整个测试中请保持这个音量。</string>
     <string name="hp_volume_done">这样合适</string>
-    <string name="hp_progress">第 %1$d 个音，共 %2$d 个</string>
-    <string name="hp_test_body">听到提示音时按住按钮，声音一消失就松开。声音会再次出现，这是正常的。</string>
-    <string name="hp_hearing">听得到</string>
-    <string name="hp_hold">听到提示音时按住</string>
-    <string name="hp_state_pressed">已按下</string>
-    <string name="hp_state_released">已松开</string>
+    <string name="hp_side_headline">哪只耳朵？</string>
+    <string name="hp_side_body">你现在在哪边听到提示音？</string>
+    <string name="hp_side_left">左</string>
+    <string name="hp_side_both">两边</string>
+    <string name="hp_side_right">右</string>
+    <string name="hp_side_retry">再检查一次</string>
+    <string name="hp_side_continue">仍然继续</string>
+    <string name="hp_side_swapped">提示音在另一只耳朵。耳机可能戴反了：换过来后再检查一次。</string>
+    <string name="hp_side_both_warn">提示音只在一只耳朵里。如果两边都听到，说明有设置在混合左右声道，无法单独测量每只耳朵。请在设置中检查单声道音频和空间音频。</string>
+    <string name="hp_side_mono_on">无障碍设置中开启了单声道音频。它会把每个提示音送到两只耳朵，因此无法单独测量每只耳朵。测试时请关闭它。</string>
+    <string name="hp_side_spatial_on">这副耳机开启了空间音频，它可能把提示音送到两只耳朵。如果两边都听到，测试时请关闭它。</string>
+    <string name="hp_skip_ear">跳过%1$s</string>
+    <string name="hp_skip_title">跳过%1$s？</string>
+    <string name="hp_skip_body">适用于只用一只耳机或一只耳朵无法参与的情况。两边都将使用%1$s的结果。</string>
+    <string name="hp_skip_confirm">跳过</string>
+    <string name="hp_note_one_ear">只测试了一只耳朵，因此两只耳朵都使用它的曲线。</string>
+    <string name="hp_ear_left">左耳</string>
+    <string name="hp_ear_right">右耳</string>
+    <string name="hp_progress_ear">%1$s · 第 %2$d 个音，共 %3$d 个</string>
+    <string name="hp_checking">%1$s · 再确认一次</string>
+    <string name="hp_i_hear">听到了</string>
+    <string name="hp_next">下一个</string>
+    <string name="hp_again">重放这个音</string>
+    <string name="hp_listen">提示音从听不见开始慢慢变响。刚刚能听到时就点一下。</string>
+    <string name="hp_held">它会停在这个音量。还能隐约听到吗？点“下一个”。不确定？重放一次。</string>
+    <string name="hp_not_heard_now">即使在最大音量也没听到。没关系：点“下一个”。</string>
+    <string name="hp_notice_false">这次点击在提示音之前。请等它出现。</string>
+    <string name="hp_notice_early">这次很快。从更轻的音量再来一次。</string>
+    <string name="hp_notice_volume">音量改变了。调回你设定的位置，提示音就会继续。</string>
+    <string name="hp_redo_hint">点错了？点一个已完成的音高即可重测。</string>
     <string name="hp_result_headline">你的 HearPrint 已就绪</string>
-    <string name="hp_result_body">这是 JadOO 为你做的调校，两只耳朵相同。向上表示你听得较弱的部分会被提升。</string>
-    <string name="hp_note_volume_high">许多音在最小音量下仍能听到，说明音量可能偏高：调低几格后重新测试，结果会更精确。</string>
+    <string name="hp_result_body">这是 JadOO 为你做的调校，每只耳朵一条线。向上表示你听得较弱的部分会被提升。</string>
+    <string name="hp_note_volume_high">许多音一开始就能听到，说明音量可能偏高：调低几格后重新测试，结果会更精确。</string>
     <string name="hp_note_not_heard">有些音即使在最大音量下也没听到。JadOO 只会将其提升到安全上限。</string>
-    <string name="hp_note_unsteady">同一音高的两次检测结果不一致。换个更安静的环境或重新测试，结果会更稳定。</string>
+    <string name="hp_note_unsteady">1 kHz 的两次检测结果不一致。换个更安静的环境或重新测试，结果会更稳定。</string>
+    <string name="hp_note_rechecked">有几次回答看起来像失误，所以重放了这些音，并保留了重复出现的结果。</string>
     <string name="hp_note_steady">你的回答很一致。</string>
     <string name="hp_save">保存并开启</string>
-    <string name="hp_chart_cd">你的 HearPrint 曲线，两只耳朵相同：最多提升 %1$s dB</string>
-    <string name="hp_note_incomplete">部分音没有得到稳定的回答，因此没有保存任何内容。请在更安静的地方重试，并在提示音消失时立即松开。</string>
-    <string name="hp_note_false_presses">有几次在没有声音时按下了按钮，这可能使结果不够准确；更安静的环境会有帮助。</string>
+    <string name="hp_chart_cd">你的左耳和右耳 HearPrint 曲线：最多提升 %1$s dB</string>
+    <string name="hp_note_incomplete">部分音没有得到回答，因此没有保存任何内容。请在更安静的地方重试。</string>
+    <string name="hp_note_false_presses">有几次在没有声音时点了屏幕，这可能使结果不够准确；更安静的环境会有帮助。</string>
     <string name="hp_output_changed_title">输出已更改</string>
     <string name="hp_output_changed_body">声音切换到了另一个输出设备，因此本次已停止，未保存任何内容。请在你想调节的输出设备上重新开始。</string>
     <string name="hp_output_changed_ok">好</string>
