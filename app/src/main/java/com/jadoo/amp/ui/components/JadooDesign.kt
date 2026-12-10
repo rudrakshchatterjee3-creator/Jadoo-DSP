@@ -3,15 +3,10 @@ package com.jadoo.amp.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.jadoo.amp.ui.haptics.LocalJadooHaptics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
@@ -64,6 +60,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jadoo.amp.R
 import com.jadoo.amp.audio.DpResponse
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -152,7 +150,7 @@ fun IconTile(icon: ImageVector, on: Boolean, enabled: Boolean = true, glyph: Fea
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }, animationSpec = JadooTheme.motion.fastSpec(), label = "tile_icon")
     val pop by animateFloatAsState(if (on) 1f else 0.92f, JadooTheme.motion.expressive, label = "tile_pop")
-    Box(Modifier.size(36.dp).scale(pop).clip(RoundedCornerShape(11.dp)).background(container),
+    Box(Modifier.size(36.dp).scale(pop).clip(JadooTheme.shapes.control).background(container),
         contentAlignment = Alignment.Center) {
         if (glyph != null) AnimatedFeatureIcon(glyph, on = on, tint = content)
         else Icon(icon, null, tint = content, modifier = Modifier.size(20.dp))
@@ -191,12 +189,14 @@ fun FeatureRow(
     glyph: FeatureGlyph? = null,
     expandedContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
+    val haptics = LocalJadooHaptics.current
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
-                .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                .toggleable(value = checked, enabled = enabled, role = Role.Switch,
+                            onValueChange = { haptics.toggle(it); onCheckedChange(it) })
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -210,7 +210,7 @@ fun FeatureRow(
                          modifier = if (titleContrastTint) Modifier.glassLabelTint() else Modifier)
                     if (onHelpClick != null) {
                         IconButton(onClick = onHelpClick, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Info, "About $title", modifier = Modifier.size(16.dp),
+                            Icon(Icons.Default.Info, stringResource(R.string.shr_about_title, title), modifier = Modifier.size(16.dp),
                                  tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -252,11 +252,12 @@ fun NavRow(
     onHelpClick: (() -> Unit)? = null,
     glyph: FeatureGlyph? = null
 ) {
+    val haptics = LocalJadooHaptics.current
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled) { haptics.select(); onClick() }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -267,7 +268,7 @@ fun NavRow(
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 if (onHelpClick != null) {
                     IconButton(onClick = onHelpClick, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Info, "About $title", modifier = Modifier.size(16.dp),
+                        Icon(Icons.Default.Info, stringResource(R.string.shr_about_title, title), modifier = Modifier.size(16.dp),
                              tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -296,9 +297,11 @@ fun SettingToggleRow(
         FeatureRow(icon, title, subtitle, checked, onCheckedChange, onHelpClick = onHelpClick)
         return
     }
+    val haptics = LocalJadooHaptics.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(value = checked, role = Role.Switch,
+                        onValueChange = { haptics.toggle(it); onCheckedChange(it) })
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -309,7 +312,7 @@ fun SettingToggleRow(
         }
         if (onHelpClick != null) {
             IconButton(onClick = onHelpClick) {
-                Icon(Icons.Default.Info, "About $title", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Info, stringResource(R.string.shr_about_title, title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Switch(checked = checked, onCheckedChange = null, colors = jadooSwitchColors())
@@ -349,7 +352,7 @@ fun Modifier.jadooBackdrop(): Modifier {
     val strength = if (dark) 1f else AURORA_LIGHT_STRENGTH
     val drift = if (JadooTheme.motion.enabled) {
         rememberInfiniteTransition(label = "aurora").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse),
+            0f, 1f, JadooTheme.motion.drift,
             label = "aurora_drift").value
     } else 0.5f
     return this.drawBehind {
@@ -375,14 +378,14 @@ private const val AURORA_LIGHT_STRENGTH = 0.6f
 // ── Liquid Glass surfaces ──────────────────────────────────────────────
 
 /**
- * A card container: an opaque surfaceContainer card, 28 dp, in Standard. Liquid
+ * A card container: an opaque surfaceContainer card at the theme's card radius. Liquid
  * Glass: the same card as lens glass over the backdrop. The glass lives on the
  * navigation and control layer (see LiquidGlass.kt).
  */
 @Composable
 fun GlassAwareSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = JadooTheme.shapes.card,
     content: @Composable () -> Unit
 ) {
     JadooSurface(modifier = modifier, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer,
@@ -411,23 +414,22 @@ private fun rememberIntroMotion(): Boolean {
 }
 
 /**
- * Fades and lifts [content] in [index] × 45 ms after first composition —
- * the dashboard's groups arrive in reading order once, at launch. Skipped
- * entirely when the system asks for reduced motion.
+ * Fades [content] in once, at launch. Every group fades together: a page whose
+ * groups each lift in on a stagger reads as a template, and it made the
+ * dashboard wait half a second before it was all there. [index] is kept so
+ * call sites read in order; it no longer delays anything. Skipped entirely
+ * when the system asks for reduced motion.
  */
 @Composable
-fun Entrance(index: Int, content: @Composable () -> Unit) {
+fun Entrance(@Suppress("UNUSED_PARAMETER") index: Int, content: @Composable () -> Unit) {
     val play = rememberIntroMotion()
+    val fade = JadooTheme.motion.fade
     val progress = remember { Animatable(if (play) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (!play) return@LaunchedEffect
-        delay(60L + index * 45L)
-        progress.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow))
+        progress.animateTo(1f, fade)
     }
-    Box(Modifier.graphicsLayer {
-        alpha = progress.value
-        translationY = (1f - progress.value) * 24.dp.toPx()
-    }) { content() }
+    Box(Modifier.graphicsLayer { alpha = progress.value }) { content() }
 }
 
 // ── Signature: the live response curve ──────────────────────────────────
@@ -462,7 +464,7 @@ fun ResponseCurveHero(
         to = target
         if (motion.enabled) {
             progress.snapTo(0f)
-            progress.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 140f))
+            progress.animateTo(1f, motion.curve)
         } else progress.snapTo(1f)
     }
     fun value(i: Int) = from[i] + (to[i] - from[i]) * progress.value
@@ -470,11 +472,11 @@ fun ResponseCurveHero(
     val playIntro = rememberIntroMotion()
     val drawIn = remember { Animatable(if (playIntro) 0f else 1f) }
     LaunchedEffect(Unit) {
-        if (playIntro) drawIn.animateTo(1f, tween(1100, easing = LinearEasing))
+        if (playIntro) drawIn.animateTo(1f, motion.drawIn)
     }
     val accent by animateColorAsState(
         if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        tween(400), label = "curve_accent")
+        motion.fastSpec(), label = "curve_accent")
     val grid = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     val labelStyle = TextStyle(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                fontFeatureSettings = "tnum")
@@ -483,10 +485,11 @@ fun ResponseCurveHero(
     val peak = (0 until n).maxByOrNull { abs(to[it]) } ?: 0
     val peakDb = to[peak]
     val peakHz = freqs[peak]
-    val peakLabel = if (peakHz >= 1000f) "%.1f kilohertz".format(peakHz / 1000f) else "%.0f hertz".format(peakHz)
-    val description = if (!active) "Response curve, flat: JadOO off"
-        else if (abs(peakDb) < 0.3f) "Response curve, flat"
-        else "Response curve, largest change ${"%+.1f".format(peakDb)} dB at $peakLabel"
+    val peakLabel = if (peakHz >= 1000f) stringResource(R.string.shr_curve_khz, "%.1f".format(peakHz / 1000f))
+                    else stringResource(R.string.shr_curve_hz, "%.0f".format(peakHz))
+    val description = if (!active) stringResource(R.string.shr_curve_off)
+        else if (abs(peakDb) < 0.3f) stringResource(R.string.shr_curve_flat)
+        else stringResource(R.string.shr_curve_peak, "%+.1f".format(peakDb), peakLabel)
 
     Canvas(modifier.semantics { contentDescription = description }) {
         val labelBand = 18.dp.toPx()
@@ -539,23 +542,25 @@ fun ResponseCurveHero(
 
 /**
  * The power control: a 64dp round button that glows while JadOO processes.
- * The glow breathes slowly (4 s) — the only ambient motion in the app, and it
- * means exactly one thing: audio is being processed. Static under reduced motion.
+ * The glow breathes slowly (a 4 s cycle) and means exactly one thing: audio is
+ * being processed. Static under reduced motion.
  */
 @Composable
 fun PowerButton(on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val motion = JadooTheme.motion
+    val haptics = LocalJadooHaptics.current
     val accent = MaterialTheme.colorScheme.primary
     val breath = if (on && motion.enabled) {
         val t = rememberInfiniteTransition(label = "power_breath")
-        t.animateFloat(0.18f, 0.42f, infiniteRepeatable(tween(2000), RepeatMode.Reverse), label = "breath").value
+        t.animateFloat(0.18f, 0.42f, motion.breath, label = "breath").value
     } else if (on) 0.3f else 0f
     val container by animateColorAsState(
-        if (on) accent else MaterialTheme.colorScheme.surfaceContainerHighest, tween(300), label = "power_bg")
+        if (on) accent else MaterialTheme.colorScheme.surfaceContainerHighest, motion.fastSpec(), label = "power_bg")
     val iconColor by animateColorAsState(
         if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        tween(300), label = "power_fg")
+        motion.fastSpec(), label = "power_fg")
     val press by animateFloatAsState(if (on) 1f else 0.94f, JadooTheme.motion.expressive, label = "power_pop")
+    val powerDescription = stringResource(if (on) R.string.shr_power_off_desc else R.string.shr_power_on_desc)
     Box(
         modifier
             .size(72.dp)
@@ -571,13 +576,13 @@ fun PowerButton(on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = M
         contentAlignment = Alignment.Center
     ) {
         JadooSurface(
-            onClick = { onToggle(!on) },
+            onClick = { haptics.power(!on); onToggle(!on) },
             shape = CircleShape,
             color = container,
             level = GlassLevel.Floating,
             prominent = on,
             modifier = Modifier.size(60.dp).scale(press)
-                .semantics { contentDescription = if (on) "Turn JadOO off" else "Turn JadOO on" }
+                .semantics { contentDescription = powerDescription }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.PowerSettingsNew, null, tint = iconColor, modifier = Modifier.size(28.dp))
@@ -592,7 +597,7 @@ fun StatusChip(icon: ImageVector, text: String, onClick: (() -> Unit)? = null) {
     JadooSurface(
         onClick = onClick ?: {},
         enabled = onClick != null,
-        shape = RoundedCornerShape(50),
+        shape = JadooTheme.shapes.chip,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         level = GlassLevel.Nested
     ) {

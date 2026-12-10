@@ -16,9 +16,10 @@ import java.util.Locale
  * (github.com/jaakkopasanen/AutoEq, MIT licence) — ~8,800 measured
  * headphones and IEMs across oratory1990, crinacle, Rtings and others.
  *
- * Nothing is bundled. The index (~850 KB of markdown) is fetched on first
- * use and cached; each profile is a ~500-byte ParametricEQ.txt fetched when
- * picked and cached too, so a profile applied once keeps working offline.
+ * The index (~850 KB of markdown) is fetched on first use and cached; each
+ * profile is a ~500-byte ParametricEQ.txt fetched when picked and cached too,
+ * so a profile applied once keeps working offline. The one exception is
+ * [bundled]: headphones upstream doesn't cover yet, merged into the same list.
  *
  * A profile is a preamp plus up to 10 RBJ biquads with Q — the same filter
  * math [DigitalFilterEngine] uses, so it loads 1:1 into the Parametric EQ.
@@ -101,7 +102,57 @@ object AutoEq {
      * AutoEQ's own source preference: anechoic/GRAS-rig measurers first, so
      * when one headphone has several entries the most trusted one leads.
      */
-    private val sourceRank = listOf("oratory1990", "crinacle", "Innerfidelity", "Rtings", "Headphone.com Legacy")
+    private val sourceRank = listOf("oratory1990", "crinacle", "Innerfidelity", "Rtings", "Headphone.com Legacy", BUNDLED_SOURCE)
+
+    // ── Bundled profiles ────────────────────────────────────────────────
+
+    private const val BUNDLED_SOURCE = "JadOO"
+
+    private class Bundled(val entry: Entry, val parametricEq: String)
+
+    /**
+     * Profiles shipped in the app for headphones the upstream AutoEQ results
+     * don't have. They list, search and load like any other entry (source
+     * "JadOO", ranked after the upstream labs so an official entry for the
+     * same headphone leads if one appears) and never touch the network.
+     * Paths start with "jadoo/", which no upstream folder does.
+     *
+     * OPPO Enco Air 5 Pro: ReaLab measurement on a Bruel & Kjaer 5128,
+     * Ultimate Sound mode with ANC on, solved to the JM-1 target with Harman
+     * filters. The filter values were supplied by the project owner; they are
+     * not re-derived here.
+     */
+    private val bundled = listOf(
+        Bundled(
+            Entry(
+                name = "OPPO Enco Air 5 Pro (Ultimate Sound, ANC on)",
+                source = BUNDLED_SOURCE,
+                rig = "Bruel & Kjaer 5128",
+                path = "jadoo/OPPO%20Enco%20Air%205%20Pro"
+            ),
+            """
+            Preamp: -4.2 dB
+            Filter 1: ON LSC Fc 105 Hz Gain -0.7 dB Q 0.70
+            Filter 2: ON PK Fc 100 Hz Gain 3.9 dB Q 1.38
+            Filter 3: ON PK Fc 918 Hz Gain 2.7 dB Q 1.64
+            Filter 4: ON PK Fc 256 Hz Gain -1.7 dB Q 1.35
+            Filter 5: ON PK Fc 7199 Hz Gain -3.1 dB Q 1.00
+            Filter 6: ON HSC Fc 10000 Hz Gain 4.2 dB Q 0.70
+            Filter 7: ON PK Fc 2431 Hz Gain -1.4 dB Q 2.01
+            Filter 8: ON PK Fc 3914 Hz Gain 2.1 dB Q 2.84
+            Filter 9: ON PK Fc 5599 Hz Gain -2.5 dB Q 4.94
+            Filter 10: ON PK Fc 45 Hz Gain -0.6 dB Q 2.86
+            """.trimIndent()
+        )
+    )
+
+    /** [upstream] plus every bundled entry upstream doesn't already list. */
+    fun withBundled(upstream: List<Entry>): List<Entry> =
+        upstream + bundled.map { it.entry }.filter { b -> upstream.none { it.path == b.path } }
+
+    /** The bundled profile for [entry], or null when it is an upstream entry. */
+    fun bundledProfile(entry: Entry): Profile? =
+        bundled.firstOrNull { it.entry.path == entry.path }?.let { parseParametricEq(it.parametricEq) }
 
     fun search(entries: List<Entry>, query: String, limit: Int = 150): List<Entry> {
         val tokens = query.lowercase(Locale.US).split(' ').filter { it.isNotBlank() }
@@ -146,11 +197,12 @@ object AutoEq {
                         if (!indexFile.exists()) throw e
                     }
                 }
-                parseIndex(indexFile.readText()).also { entries = it }
+                withBundled(parseIndex(indexFile.readText())).also { entries = it }
             }
         }
 
         suspend fun profile(entry: Entry): Profile = withContext(Dispatchers.IO) {
+            bundledProfile(entry)?.let { return@withContext it }
             val cache = File(dir, "p_" + entry.path.hashCode().toUInt().toString(16) + ".txt")
             val text = try {
                 val folder = entry.path.substringAfterLast('/')

@@ -4,8 +4,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import com.jadoo.amp.widget.JadooWidgets
 import android.app.Service
 import android.content.Context
+import com.jadoo.amp.AppLocale
+import com.jadoo.amp.automation.PowerCommand
 import android.content.Intent
 import android.database.ContentObserver
 import android.media.AudioAttributes
@@ -26,6 +29,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.jadoo.amp.session.SessionController
+import com.jadoo.amp.session.isSystemAudioId
 import com.jadoo.amp.settings.SessionPreferences
 import com.jadoo.amp.settings.SessionState
 import com.jadoo.amp.update.ContentRepository
@@ -45,6 +49,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -54,6 +59,17 @@ class JadooDspService : Service() {
     companion object {
         private const val TAG = "JadooDspService"
         private const val GLOBAL_AUDIO_SESSION_ID = 0
+        /** A repeated audio-effect session broadcast from one app within this window is ignored. */
+        private const val EFFECT_SESSION_REPEAT_MS = 2_000L
+
+        /**
+         * The running service in this process, or null. Set in onCreate and
+         * cleared in onDestroy. Lets the Quick Settings tile and the Tasker
+         * receiver (same process) call [requestPower] without binding.
+         */
+        @Volatile
+        var current: JadooDspService? = null
+            private set
 
         // How long to wait after a playback-stream change before re-attaching,
         // so the new output mix thread is fully up first. See
@@ -64,6 +80,15 @@ class JadooDspService : Service() {
         // single track transition can emit several config callbacks; rebuilding
         // the topology for each one would be audible.
         private const val PLAYBACK_REATTACH_MIN_INTERVAL_MS = 1_500L
+
+        // Interval between dashboard curve read-backs while a band is dragged.
+        private const val RESPONSE_REFRESH_INTERVAL_MS = 33L
+
+        /** Notification / widget actions, delivered to onStartCommand. */
+        const val ACTION_TOGGLE_POWER = "com.jadoo.amp.action.TOGGLE_POWER"
+        const val ACTION_NEXT_PRESET = "com.jadoo.amp.action.NEXT_PRESET"
+        const val ACTION_LOAD_PRESET = "com.jadoo.amp.action.LOAD_PRESET"
+        const val EXTRA_PRESET_NAME = "preset_name"
     }
 
     private val binder = LocalBinder()
@@ -104,6 +129,10 @@ class JadooDspService : Service() {
     private val _masterEnabled = MutableStateFlow(false)
     val masterEnabled: StateFlow<Boolean> = _masterEnabled.asStateFlow()
 
+    /** The output device key whose profile is in use (e.g. "speaker", "bt_Sony_WH"). */
+    private val _currentDeviceKey = MutableStateFlow("speaker")
+    val currentDeviceKeyFlow: StateFlow<String> = _currentDeviceKey.asStateFlow()
+
     // True when master power is on but every feature is at its neutral/flat
     // setting, so the DynamicsProcessing effect is fully released and audio
     // passes through completely untouched (true bypass).
@@ -114,6 +143,47 @@ class JadooDspService : Service() {
 
     private val _bandGains = MutableStateFlow(FloatArray(EqBands.count))
     val bandGains: StateFlow<FloatArray> = _bandGains.asStateFlow()
+
+    // ── Advanced Graphic EQ (27 bands, FineEqBands) ──────────────────
+    // Only one graphic EQ plays: with [advancedEq] on, the PreEQ runs on the
+    // 27-band layout and [fineBandGains] is the graphic curve; manualBandGains
+    // is kept, silent, for when the user switches back. See PreEqResample.
+    private val fineBandGains = FloatArray(FineEqBands.count)
+    private val _fineBandGains = MutableStateFlow(FloatArray(FineEqBands.count))
+    val fineBandGainsFlow: StateFlow<FloatArray> = _fineBandGains.asStateFlow()
+
+    private val _advancedEq = MutableStateFlow(false)
+    val advancedEq: StateFlow<Boolean> = _advancedEq.asStateFlow()
+
+    /** The advanced curve while the Graphic EQ switch is off; null when on. */
+    private val _fineEqStash = MutableStateFlow<FloatArray?>(null)
+    val fineEqStash: StateFlow<FloatArray?> = _fineEqStash.asStateFlow()
+
+    /**
+     * True once this phone's DynamicsProcessing refused a 27-band PreEQ. The
+     * advanced curve then plays folded onto the 15 bands (PreEqResample.
+     * levelInCoarse) and the screen says so. Not saved: retried next launch.
+     */
+    private val _advancedEqUnavailable = MutableStateFlow(false)
+    val advancedEqUnavailable: StateFlow<Boolean> = _advancedEqUnavailable.asStateFlow()
+
+    private fun wantFineLayout() = _advancedEq.value && !_advancedEqUnavailable.value
+
+    /** The live engine runs the 27-band PreEQ. Band writes follow this, not the setting. */
+    private fun fineLayoutLive() = dspEngine.preEqBandCount == FineEqBands.count
+
+    private fun preEqLayoutHz(fine: Boolean) =
+        if (fine) FineEqBands.cutoffFrequencies else EqBands.cutoffFrequencies
+
+    /** The playing graphic curve's level in 15-band slot [i] (trim, zone means, Bluetooth plan). */
+    private fun graphicCoarse(i: Int): Float =
+        if (_advancedEq.value) PreEqResample.levelInCoarse(fineBandGains, i) else manualBandGains[i]
+
+    /** The playing graphic curve's highest boost touching 15-band slot [i] (gain budget). */
+    private fun graphicCoarsePeak(i: Int): Float =
+        if (_advancedEq.value) PreEqResample.peakInCoarse(fineBandGains, i) else manualBandGains[i]
+
+    private fun graphicCoarseCurve() = FloatArray(EqBands.count) { graphicCoarse(it) }
 
     private val _preGainDb = MutableStateFlow(0f)
     val preGainDb: StateFlow<Float> = _preGainDb.asStateFlow()
@@ -282,6 +352,39 @@ class JadooDspService : Service() {
     private val _keepFullLoudness = MutableStateFlow(false)
     val keepFullLoudness: StateFlow<Boolean> = _keepFullLoudness.asStateFlow()
 
+    // ── HearPrint ── personal curve per ear from the tone test; see HearPrint.
+    private val _hearPrintEnabled = MutableStateFlow(false)
+    val hearPrintEnabled: StateFlow<Boolean> = _hearPrintEnabled.asStateFlow()
+    private val _hearPrintStrength = MutableStateFlow(HearPrint.DEFAULT_STRENGTH)
+    val hearPrintStrength: StateFlow<Float> = _hearPrintStrength.asStateFlow()
+    private val _hearPrintProfile = MutableStateFlow<HearPrint.Profile?>(null)
+    val hearPrintProfile: StateFlow<HearPrint.Profile?> = _hearPrintProfile.asStateFlow()
+    /** Live 15-band curve shared by both ears; all zero when off. Recomputed by [recomputeHearPrint]. */
+    private var hearPrintCurve = FloatArray(EqBands.count)
+    private val _hearPrintCurveFlow = MutableStateFlow(FloatArray(EqBands.count))
+    val hearPrintCurveFlow: StateFlow<FloatArray> = _hearPrintCurveFlow.asStateFlow()
+    /** HearPrint's left minus right per band: half goes up on the left, half down on the right. */
+    private var hearPrintEarDiff = FloatArray(EqBands.count)
+    private val _hearPrintEarDiffFlow = MutableStateFlow(FloatArray(EqBands.count))
+    val hearPrintEarDiffFlow: StateFlow<FloatArray> = _hearPrintEarDiffFlow.asStateFlow()
+    /** True while the tone test runs: the DP stays released so tones reach the ear unprocessed. */
+    @Volatile private var hearPrintTestActive = false
+
+    // ── Taste profile ── HearPrint's optional second half; see Taste.
+    private val _tasteLibrary = MutableStateFlow(Taste.Library())
+    /** This output's saved tastes and which one plays; see Taste.Library. */
+    val tasteLibrary: StateFlow<Taste.Library> = _tasteLibrary.asStateFlow()
+    /** Gains being auditioned during the taste A/B; overrides the saved taste while set. Never persisted. */
+    @Volatile private var tastePreviewGains: FloatArray? = null
+    private var tasteCurve = FloatArray(EqBands.count)
+    private val _tasteCurveFlow = MutableStateFlow(FloatArray(EqBands.count))
+    val tasteCurveFlow: StateFlow<FloatArray> = _tasteCurveFlow.asStateFlow()
+    private var hearPrintFocusRequest: android.media.AudioFocusRequest? = null
+
+    /** The Graphic EQ curve while its switch is off; null when on. See setGraphicEqEnabled. */
+    private val _graphicEqStash = MutableStateFlow<FloatArray?>(null)
+    val graphicEqStash: StateFlow<FloatArray?> = _graphicEqStash.asStateFlow()
+
     private val _autoEqProfileName = MutableStateFlow("")
     /** AutoEQ correction applied to this output's PEQ, "Model · lab", or "". */
     val autoEqProfileName: StateFlow<String> = _autoEqProfileName.asStateFlow()
@@ -340,18 +443,94 @@ class JadooDspService : Service() {
      */
     /**
      * The device-class tonal correction for one band — see
-     * [DeviceType.correctionDb]. Gated on the phone speaker, which is locked
-     * to General in the UI and has Mobile Bass doing its own thing. Model-
+     * [DeviceType.correctionDb]. On the phone speaker only General (flat) or
+     * PhoneSpeaker can be chosen; Mobile Bass stacks on top of it. Model-
      * specific correction is AutoEQ's job now, through the Parametric EQ.
      */
     private fun deviceCorrectionShape(index: Int): Float {
-        if (currentDeviceKey == "speaker") return 0f
+        // On the speaker only the PhoneSpeaker curve; anything else restored
+        // there is General already (allowedOn), this is the belt and braces.
+        if (currentDeviceKey == "speaker" && _deviceType.value != DeviceType.PhoneSpeaker) return 0f
         return _deviceType.value.correctionDb(index, _deviceQualityTier.value)
     }
+
+    /** HearPrint is for headphones; never on the phone speaker. */
+    private fun hearPrintActive(): Boolean =
+        _hearPrintEnabled.value && currentDeviceKey != "speaker" && _hearPrintProfile.value?.complete == true
+
+    /**
+     * Recomputes HearPrint's band curves. AutoEQ (when this output has one)
+     * already corrects the headphone part of what the test measured, so its
+     * gain at the test tones is handed in and not corrected twice.
+     */
+    /**
+     * True while the user holds "Compare": HearPrint is left out of the
+     * sound for that moment only. Never saved; the switch stays on.
+     */
+    private var hearPrintCompareBypass = false
+
+    fun setHearPrintCompare(holding: Boolean) {
+        if (holding == hearPrintCompareBypass) return
+        hearPrintCompareBypass = holding
+        applyHearPrintChange(save = false)
+    }
+
+    private fun recomputeHearPrint() {
+        val profile = _hearPrintProfile.value
+        val curves = if (hearPrintActive() && !hearPrintCompareBypass) {
+            val autoEq = if (_autoEqProfileName.value.isNotBlank() && digitalFilterEngine.enabled)
+                FloatArray(HearPrint.TEST_FREQS_HZ.size) { i ->
+                    val f = HearPrint.TEST_FREQS_HZ[i]
+                    digitalFilterEngine.evaluateBandGainDb(f / 1.12f, f * 1.12f)
+                } else null
+            HearPrint.bandCurves(profile, _hearPrintStrength.value, autoEq)
+        } else HearPrint.bandCurves(null, 0f)
+        val curve = curves.mean
+        val earDiff = curves.difference
+        if ((!curve.contentEquals(hearPrintCurve) || !earDiff.contentEquals(hearPrintEarDiff)) &&
+            (curve.any { it != 0f } || earDiff.any { it != 0f })) {
+            fun text(c: FloatArray) = c.joinToString(",") { String.format(java.util.Locale.US, "%.1f", it) }
+            Log.i(TAG, "HearPrint curve dB: L " + text(curves.left) + " | R " + text(curves.right))
+        }
+        hearPrintCurve = curve
+        // The screen keeps showing the result while Compare is held.
+        if (!hearPrintCompareBypass) _hearPrintCurveFlow.value = curve
+        // Bluetooth only: the plan adds part of this on quiet passages.
+        dspEngine.bluetoothSoftLiftDb = HearPrint.softLift(curve)
+        hearPrintEarDiff = earDiff
+        if (!hearPrintCompareBypass) _hearPrintEarDiffFlow.value = earDiff
+
+        val preview = tastePreviewGains
+        val taste = _tasteLibrary.value.current
+        val t = when {
+            currentDeviceKey == "speaker" -> FloatArray(EqBands.count)
+            preview != null -> Taste.curve(preview)
+            // Taste stands on its own: it plays with HearPrint off too (both buttons).
+            taste != null && !taste.isNeutral -> Taste.curve(taste.gainsDb)
+            else -> FloatArray(EqBands.count)
+        }
+        if (!t.contentEquals(tasteCurve) && t.any { it != 0f } && preview == null) {
+            Log.i(TAG, "Taste curve dB: " + t.joinToString(",") { String.format(java.util.Locale.US, "%.1f", it) })
+        }
+        tasteCurve = t
+        _tasteCurveFlow.value = t
+    }
+
+    /** The part of HearPrint's hearing curve both ears share, plus the taste curve. */
+    private fun hearPrintCentered(index: Int): Float = hearPrintCurve[index] + tasteCurve[index]
+
+    private fun tasteActive(): Boolean = currentDeviceKey != "speaker" &&
+        (tastePreviewGains != null || _tasteLibrary.value.current?.isNeutral == false)
 
     private fun parametricEqShape(index: Int): Float {
         val loHz = if (index == 0) 20f else EqBands.cutoffFrequencies[index - 1]
         return digitalFilterEngine.evaluateBandGainDb(loHz, EqBands.cutoffFrequencies[index])
+    }
+
+    /** [parametricEqShape] over a 27-band span: PEQ and AutoEQ play finer in Advanced mode. */
+    private fun parametricEqShapeFine(index: Int): Float {
+        val loHz = if (index == 0) 20f else FineEqBands.cutoffFrequencies[index - 1]
+        return digitalFilterEngine.evaluateBandGainDb(loHz, FineEqBands.cutoffFrequencies[index])
     }
 
     /**
@@ -385,8 +564,9 @@ class JadooDspService : Service() {
     }
 
     private fun staticPreEqShape(index: Int): Float =
-        manualBandGains[index] + parametricEqShape(index) + loudnessCompensation[index] +
-            deviceCorrectionShape(index) + sbcPreEmphasisShape(index)
+        graphicCoarsePeak(index) + parametricEqShape(index) + loudnessCompensation[index] +
+            deviceCorrectionShape(index) + sbcPreEmphasisShape(index) +
+            hearPrintCurve[index] + kotlin.math.abs(hearPrintEarDiff[index]) / 2f + tasteCurve[index]
 
     private fun preEqBassPeakDb(): Float =
         LoudnessContour.BASS_BANDS.maxOf(::staticPreEqShape).coerceAtLeast(0f)
@@ -396,14 +576,14 @@ class JadooDspService : Service() {
 
     /**
      * The live PreEQ curve for one channel (0 = left, 1 = right): every tonal
-     * contributor plus Surround's L/R split, exactly what writeCombinedBand
-     * sends. DspEngine weighs it for the level-match input trim.
+     * contributor plus the L/R split (Surround, HearPrint), exactly what
+     * writeCombinedBand sends. DspEngine weighs it for the level-match input trim.
      */
     private fun preEqCurve(channel: Int): FloatArray {
         val mode = _surroundMode.value
         return FloatArray(EqBands.count) { i ->
-            val half = surroundChannelDifferential(mode, i) / 2f
-            (combinedCenteredGain(i, manualBandGains.getOrElse(i) { 0f }, mode) +
+            val half = channelDifferential(mode, i) / 2f
+            (combinedCenteredGain(i, graphicCoarse(i), mode) +
                 if (channel == 0) half else -half).coerceIn(-15f, 15f)
         }
     }
@@ -462,6 +642,7 @@ class JadooDspService : Service() {
 
     private var saveDebounceJob: Job? = null
     private var peqApplyJob: Job? = null
+    private var peqApplyDirty = false
     // Generation counter guarding the delayed PreEQ "settle" re-apply after
     // HDR Dynamics is enabled (see setHdrDynamicsEnabled).
     private var hdrSettleToken = 0
@@ -480,6 +661,9 @@ class JadooDspService : Service() {
     // currentProfileKey is the single source of truth for which key
     // saveSession()/switchToProfile() are actually operating on.
     @Volatile private var currentProfileKey: String = "speaker"
+
+    /** Set by a route change, consumed by the profile switch it triggers. */
+    @Volatile private var announceDeviceLabel: String? = null
     @Volatile private var perAppPackages: Set<String> = emptySet()
 
     /**
@@ -491,6 +675,12 @@ class JadooDspService : Service() {
      * only saving has to wait.
      */
     @Volatile private var sessionRestored = false
+
+    /**
+     * A tile or Tasker power command that arrived before [sessionRestored].
+     * Applied right after the restore, so the restore can't undo it.
+     */
+    private var pendingPowerCommand: PowerCommand? = null
 
     private val _perAppProfilePackages = MutableStateFlow<Set<String>>(emptySet())
     val perAppProfilePackages: StateFlow<Set<String>> = _perAppProfilePackages.asStateFlow()
@@ -539,8 +729,14 @@ class JadooDspService : Service() {
         fun getService(): JadooDspService = this@JadooDspService
     }
 
+    /** Notification text follows the in-app language on Android 9-12. See [AppLocale]. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        current = this
         // Detect actual device sample rate (fallback to 48000 if unavailable)
         val detectedRate = try {
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager)
@@ -571,8 +767,18 @@ class JadooDspService : Service() {
 
         val (initialDeviceKey, initialDeviceLabel) = computeOutputDeviceKey()
         currentDeviceKey = initialDeviceKey
+        _currentDeviceKey.value = initialDeviceKey
         currentProfileKey = initialDeviceKey
         _currentOutputDevice.value = initialDeviceLabel
+        serviceScope.launch(Dispatchers.IO) { sessionPreferences.setDeviceLabel(initialDeviceKey, initialDeviceLabel) }
+        JadooWidgets.observe(this, serviceScope)
+        serviceScope.launch {
+            parametricPresetPreferences.presets.collect {
+                val had = hasParametricPresets
+                hasParametricPresets = it.isNotEmpty()
+                if (had != hasParametricPresets) updateNotification()
+            }
+        }
         registerAudioDeviceCallback()
         registerAudioPlaybackCallback()
         registerVolumeObserver()
@@ -1241,6 +1447,9 @@ class JadooDspService : Service() {
                 return
             }
             currentDeviceKey = newKey
+            _currentDeviceKey.value = newKey
+            announceDeviceLabel = newLabel
+            serviceScope.launch(Dispatchers.IO) { sessionPreferences.setDeviceLabel(newKey, newLabel) }
             switchToProfile(resolveProfileKey(), "output device: $newLabel")
         } catch (e: Exception) {
             Log.e(TAG, "handleOutputRouteChange failed (OEM HAL issue?): ${e.message}", e)
@@ -1327,9 +1536,13 @@ class JadooDspService : Service() {
             // run — see sessionRestored. Writing here then would overwrite a
             // real profile with untouched defaults.
             val stateToSave = if (sessionRestored) buildSessionState() else null
+            val announce = announceDeviceLabel
+            announceDeviceLabel = null
+            var existed = false
             val newState = withContext(Dispatchers.IO) {
                 stateToSave?.let { sessionPreferences.save(it, oldKey) }
-                if (sessionPreferences.hasProfile(newKey)) {
+                existed = sessionPreferences.hasProfile(newKey)
+                if (existed) {
                     sessionPreferences.load(newKey) ?: SessionState()
                 } else {
                     // First time this profile is used — fork the device profile
@@ -1350,6 +1563,15 @@ class JadooDspService : Service() {
                     rebuildDspTopology()
                 }
                 Log.d(TAG, "Switched profile to $newKey ($reason, rebuild=$rebuild)")
+                // A device the user has tuned before: say its settings are back.
+                if (announce != null && existed) {
+                    android.widget.Toast.makeText(
+                        this@JadooDspService,
+                        getString(com.jadoo.amp.R.string.dev_toast_loaded, announce
+                            .removePrefix("Bluetooth: ").removePrefix("USB: ")),
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -1390,6 +1612,10 @@ class JadooDspService : Service() {
                 // leaving this false would permanently block profile switches
                 // from persisting anything — see sessionRestored.
                 sessionRestored = true
+                pendingPowerCommand?.let { command ->
+                    pendingPowerCommand = null
+                    requestPower(command)
+                }
             }
         }
     }
@@ -1412,6 +1638,11 @@ class JadooDspService : Service() {
             .firstOrNull { it.name == state.surroundMode } ?: SurroundMode.Off
         for (i in state.bandGains.indices) manualBandGains[i] = state.bandGains[i]
         updateBandGains(manualBandGains.copyOf())
+        val fine = decodeGains(state.fineBandGains, FineEqBands.count) ?: FloatArray(FineEqBands.count)
+        fine.copyInto(fineBandGains)
+        _fineBandGains.value = fineBandGains.copyOf()
+        _advancedEq.value = state.advancedEq
+        _fineEqStash.value = decodeGains(state.fineEqStash, FineEqBands.count)
         // Restore Analog Bass — Front Stage's own bass shaping conflicts with
         // it, so force off on restore if a stale/imported profile has both.
         val analogBassEnabledResolved = state.analogBassEnabled && _surroundMode.value != SurroundMode.Front
@@ -1440,13 +1671,12 @@ class JadooDspService : Service() {
         // SBC Enhancement — only meaningful on BT profiles
         _sbcModeEnabled.value = state.sbcModeEnabled && currentDeviceKey.startsWith("bt")
         _sbcStyle.value = SbcStyle.fromName(state.sbcStyle)
-        // Restore device type + quality tier — locked to General on the phone's
-        // own speaker. That route already has its own dedicated scaling
-        // (Mobile Bass is hardcoded to CompactSpeaker's extension regardless
-        // of this picker — see mobileBassExtension()), and the picker's real
-        // categories (IEM/OnEar/OverEar/HomeSpeaker) don't describe it.
+        // Restore device type + quality tier. The phone's own speaker takes
+        // General or PhoneSpeaker only (the headphone/speaker categories
+        // don't describe it), and PhoneSpeaker is only valid there. Mobile
+        // Bass keeps its own CompactSpeaker extension either way.
         val restoredDeviceType = DeviceType.entries.firstOrNull { it.name == state.deviceType } ?: DeviceType.General
-        _deviceType.value = if (currentDeviceKey == "speaker") DeviceType.General else restoredDeviceType
+        _deviceType.value = restoredDeviceType.takeIf { it.allowedOn(currentDeviceKey == "speaker") } ?: DeviceType.General
         _deviceQualityTier.value = state.deviceQualityTier
         // Restore Loudness Contour. The compensation array is recomputed from
         // the restored reference/amount plus the CURRENT system volume rather
@@ -1456,8 +1686,20 @@ class JadooDspService : Service() {
         _keepFullLoudness.value = state.keepFullLoudness
         _selectedPresetName.value = state.selectedPresetName
         _autoEqProfileName.value = state.autoEqProfileName
-        // An AutoEQ preamp saved before Bluetooth stopped needing one: see applyAutoEqProfile.
-        if (onBluetoothPlan() && state.autoEqProfileName.isNotBlank() && _preGainDb.value < 0f) _preGainDb.value = 0f
+        _hearPrintEnabled.value = state.hearPrintEnabled
+        _hearPrintStrength.value = state.hearPrintStrength.coerceIn(0f, 1f)
+        _hearPrintProfile.value = HearPrint.decode(state.hearPrintProfile)
+        _tasteLibrary.value = Taste.decodeLibrary(state.tasteProfile)
+        // An audition belongs to the output it started on; never carry it over.
+        tastePreviewGains = null
+        recomputeHearPrint()
+        // An AutoEQ preamp saved before Bluetooth stopped needing one (see
+        // applyAutoEqProfile). Once per profile: this used to run on every
+        // load, so a negative pre-gain the user set by hand on Bluetooth was
+        // reset to 0 at every restart and route change.
+        if (!state.btAutoEqPreampChecked && onBluetoothPlan() &&
+            state.autoEqProfileName.isNotBlank() && _preGainDb.value < 0f) _preGainDb.value = 0f
+        _graphicEqStash.value = decodeGains(state.graphicEqStash)
         _loudnessEnabled.value = state.loudnessEnabled
         _loudnessAmount.value = state.loudnessAmount.coerceIn(0f, 1f)
         _loudnessReferencePhon.value = state.loudnessReferencePhon
@@ -1519,8 +1761,21 @@ class JadooDspService : Service() {
         preciseGainStaging = _preciseGainStaging.value,
         keepFullLoudness = _keepFullLoudness.value,
         selectedPresetName = _selectedPresetName.value,
-        autoEqProfileName = _autoEqProfileName.value
+        autoEqProfileName = _autoEqProfileName.value,
+        hearPrintEnabled = _hearPrintEnabled.value,
+        hearPrintStrength = _hearPrintStrength.value,
+        hearPrintProfile = HearPrint.encode(_hearPrintProfile.value),
+        tasteProfile = Taste.encodeLibrary(_tasteLibrary.value),
+        btAutoEqPreampChecked = true,
+        graphicEqStash = _graphicEqStash.value?.joinToString(",") ?: "",
+        advancedEq = _advancedEq.value,
+        fineBandGains = if (fineBandGains.all { it == 0f }) "" else fineBandGains.joinToString(","),
+        fineEqStash = _fineEqStash.value?.joinToString(",") ?: ""
     )
+
+    private fun decodeGains(s: String, count: Int = EqBands.count): FloatArray? =
+        s.split(",").mapNotNull { it.toFloatOrNull() }.toFloatArray().takeIf { it.size == count }
+            ?.also { g -> for (i in g.indices) g[i] = g[i].coerceIn(-15f, 15f) }
 
     private fun saveSession() {
         saveDebounceJob?.cancel()
@@ -1536,6 +1791,34 @@ class JadooDspService : Service() {
 
     /** Snapshot the active device profile's settings for export — see BackupCodec. */
     fun exportSessionState(): SessionState = buildSessionState()
+
+    /**
+     * Writes the live settings now instead of after the save debounce, so a
+     * full backup taken right after an edit contains it.
+     */
+    suspend fun persistNow() {
+        saveDebounceJob?.cancel()
+        val state = withContext(Dispatchers.Main.immediate) { buildSessionState() }
+        val key = currentProfileKey
+        withContext(Dispatchers.IO) { sessionPreferences.save(state, key) }
+    }
+
+    /** Stops a pending save from writing old values over a restore in progress. */
+    fun cancelPendingSave() {
+        saveDebounceJob?.cancel()
+    }
+
+    /**
+     * After a full restore rewrote every stored profile: load the active
+     * profile from storage and apply it like an import.
+     */
+    fun reloadAfterRestore() {
+        serviceScope.launch {
+            val state = withContext(Dispatchers.IO) { sessionPreferences.load(currentProfileKey) }
+                ?: return@launch
+            withContext(Dispatchers.Main.immediate) { importSessionState(state) }
+        }
+    }
 
     /**
      * Apply an imported [SessionState] to the active device profile: updates
@@ -1580,7 +1863,7 @@ class JadooDspService : Service() {
         val channelId = "jadoo_dsp_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                channelId, "JadOO DSP Engine", NotificationManager.IMPORTANCE_LOW
+                channelId, getString(com.jadoo.amp.R.string.aud_notif_channel_name), NotificationManager.IMPORTANCE_LOW
             )
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(channel)
@@ -1595,18 +1878,36 @@ class JadooDspService : Service() {
         nm.notify(1, buildNotification(channelId, isActive))
     }
 
+    /** The playing app's name for the notification; "System audio" for shared system ids. */
+    private fun notificationSourceName(): String {
+        val pkg = _activePackageName.value
+        if (isSystemAudioId(pkg)) return getString(com.jadoo.amp.R.string.aud_system_audio)
+        return _activeAppLabel.value ?: pkg
+            ?: getString(com.jadoo.amp.R.string.aud_notif_global_session)
+    }
+
     private fun buildNotification(channelId: String, active: Boolean): Notification {
         val statusText = when {
             _audioSessionId.value != null && _masterEnabled.value && _dspBypassed.value ->
-                "Engine on · Bypass (no effects active) · ${_activeAppLabel.value ?: _activePackageName.value ?: "Global session"}"
+                getString(com.jadoo.amp.R.string.aud_notif_status_bypass, notificationSourceName())
             _audioSessionId.value != null && _masterEnabled.value ->
-                "DSP active · ${_activeAppLabel.value ?: _activePackageName.value ?: "Global session"}"
-            _masterEnabled.value -> "Engine on · Waiting for playback"
-            else -> "Engine off"
+                getString(com.jadoo.amp.R.string.aud_notif_status_active, notificationSourceName())
+            _masterEnabled.value -> getString(com.jadoo.amp.R.string.aud_notif_status_waiting)
+            else -> getString(com.jadoo.amp.R.string.aud_notif_status_off)
         }
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle("JadOO DSP")
             .setContentText(statusText)
+            .setSubText(_currentOutputDevice.value.removePrefix("Bluetooth: ").removePrefix("USB: "))
+            .addAction(
+                0,
+                getString(if (_masterEnabled.value) com.jadoo.amp.R.string.notif_turn_off else com.jadoo.amp.R.string.notif_turn_on),
+                serviceAction(ACTION_TOGGLE_POWER, 1)
+            )
+            .apply {
+                if (hasParametricPresets) addAction(0, getString(com.jadoo.amp.R.string.notif_next_preset),
+                                                    serviceAction(ACTION_NEXT_PRESET, 2))
+            }
             .setSmallIcon(com.jadoo.amp.R.drawable.ic_notification)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -1625,6 +1926,20 @@ class JadooDspService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         registerMediaSessionListener()
 
+        // Tasker's broadcast reaches the service only when it was not running
+        // (see PowerBroadcastReceiver). Start-with-command path.
+        intent?.takeIf { it.action == PowerCommand.ACTION_POWER }
+            ?.let { PowerCommand.parse(it.getStringExtra(PowerCommand.EXTRA_STATE)) }
+            ?.let { requestPower(it) }
+        // Notification and home-screen widget buttons.
+        when (intent?.action) {
+            ACTION_TOGGLE_POWER -> requestPower(PowerCommand.TOGGLE)
+            ACTION_NEXT_PRESET -> serviceScope.launch { stepParametricPreset(+1) }
+            ACTION_LOAD_PRESET -> intent.getStringExtra(EXTRA_PRESET_NAME)?.let { name ->
+                serviceScope.launch { loadParametricPresetByName(name) }
+            }
+        }
+
         // Sent by AudioEffectReceiver when a player broadcasts
         // ACTION_OPEN/CLOSE_AUDIO_EFFECT_CONTROL_SESSION (the official mechanism
         // for "external audio effects" support) — gives us the package name for
@@ -1636,11 +1951,23 @@ class JadooDspService : Service() {
         // per-app session causes two separate DynamicsProcessing effect chains to
         // coexist (one on 0, one on the app session), which doubles processing,
         // causes volume spikes on feature toggle, and glitches on many OEM ROMs.
+        //
+        // Android lets any app send these broadcasts (no permission exists that
+        // players could hold), so check what one claims before acting on it:
+        // it must name a real, installed app, and a repeat from the same app
+        // inside EFFECT_SESSION_REPEAT_MS is ignored. Real players pass both.
         val sessionId = intent?.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
-        if (sessionId > 0) {
+        val claimedPkg = intent?.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)
+        if (sessionId > 0 && isGenuinePlayerPackage(claimedPkg)) {
             when (intent?.action) {
                 AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
-                    val pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)
+                    val pkg = claimedPkg
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val last = lastEffectSessionOpen
+                    lastEffectSessionOpen = pkg to now
+                    if (last != null && last.first == pkg && now - last.second < EFFECT_SESSION_REPEAT_MS) {
+                        return START_STICKY
+                    }
                     _activePackageName.value = pkg
                     _activeAppLabel.value = resolveAppLabel(pkg)
                     syncProfileForActiveApp()
@@ -1670,7 +1997,9 @@ class JadooDspService : Service() {
     }
 
     override fun onDestroy() {
+        endHearPrintTest()
         super.onDestroy()
+        if (current === this) current = null
         peqApplyJob?.cancel()
         peqApplyJob = null
         unregisterMediaSessionListener()
@@ -1786,10 +2115,11 @@ class JadooDspService : Service() {
         // enabled released the engine and the correction was never written —
         // audibly identical to not selecting one at all.
         if ((0 until EqBands.count).any { deviceCorrectionShape(it) != 0f }) return true
+        if (hearPrintActive() || tasteActive()) return true
         if (digitalFilterEngine.hasActiveBand()) return true
         if (_preGainDb.value != 0f) return true
         if (_postGainDb.value != 0f) return true
-        if (manualBandGains.any { it != 0f }) return true
+        if ((if (_advancedEq.value) fineBandGains else manualBandGains).any { it != 0f }) return true
         return false
     }
 
@@ -1824,7 +2154,7 @@ class JadooDspService : Service() {
     }
 
     private fun attachSession(sessionId: Int, packageName: String? = _activePackageName.value, forceReattach: Boolean = false) {
-        if (!hasActiveDspFeatures()) {
+        if (hearPrintTestActive || !hasActiveDspFeatures()) {
             // Nothing to process — stay (or become) fully bypassed.
             if (dspEngine.dynamicsProcessing != null) {
                 dspEngine.release()
@@ -1842,47 +2172,7 @@ class JadooDspService : Service() {
         // now stale/detached. Without forcing a re-attach here, the engine stays
         // bound to the dead old session and silently stops processing audio.
         if (forceReattach || dspEngine.dynamicsProcessing == null || _audioSessionId.value != sessionId) {
-            attachedStackScale = stackScale()
-            val attached = dspEngine.attach(
-                sessionId = sessionId,
-                initialGains = combinedInitialGains(),
-                initialPreGainDb = _preGainDb.value,
-                initialPostGainDb = _postGainDb.value,
-                hiResEnabled = _hiResUpscalerEnabled.value,
-                dbfbMode = _dbfbMode.value,
-                surroundMode = _surroundMode.value,
-                hdrDynamicsEnabled = _hdrDynamicsEnabled.value,
-                hdrMode = _hdrMode.value,
-                analogBassEnabled = _analogBassEnabled.value,
-                analogBassDrive = _analogBassDrive.value,
-                analogBassWarmth = _analogBassWarmth.value,
-                analogBassDrift = _analogBassDrift.value,
-                analogBassPultecBoost = _analogBassPultecBoost.value,
-                analogBassPultecCut = _analogBassPultecCut.value,
-                analogBassPultecFreqIndex = _analogBassPultecFreqIndex.value,
-                tubeWarmthEnabled = _tubeWarmthEnabled.value,
-                tubeWarmthIntensity = _tubeWarmthIntensity.value,
-                mobileBassEnabled = _mobileBassEnabled.value,
-                mobileBassIntensity = _mobileBassIntensity.value,
-                harmonicExciterEnabled = _harmonicExciterEnabled.value,
-                harmonicExciterIntensity = _harmonicExciterIntensity.value,
-                bassExtension = featureBassExtension(),
-                trebleExtension = featureTrebleExtension(),
-                mobileBassExtension = mobileBassExtension(),
-                preEqBassPeakDb = preEqBassPeakDb(),
-                preEqTreblePeakDb = preEqTreblePeakDb(),
-                preEqLeftDb = preEqCurve(0),
-                preEqRightDb = preEqCurve(1),
-                volumeHeadroomDb = measureVolumeHeadroom(),
-                bluetoothRoute = currentOutputDeviceApiType in BLUETOOTH_OUTPUT_TYPES,
-                preciseGainStaging = _preciseGainStaging.value,
-                keepFullLoudness = _keepFullLoudness.value,
-                hdrRestorationThreshold = remoteTuning.hdrRestorationThreshold,
-                hdrRestorationKnee = remoteTuning.hdrRestorationKnee,
-                hdrRestorationExpanderRatio = remoteTuning.hdrRestorationExpanderRatio,
-                sbcConditioningEnabled = sbcDynamicsActive(),
-                sbcCrestCutoffHz = SbcEngine.crestBandCutoffHz(digitalFilterEngine.sampleRateHz)
-            )
+            val attached = attachWithBestLayout(sessionId)
             if (attached) {
                 _audioSessionId.value = sessionId
                 _activePackageName.value = packageName
@@ -1922,6 +2212,70 @@ class JadooDspService : Service() {
         }
     }
 
+    /**
+     * Attaches with the PreEQ layout the Graphic EQ mode asks for. If this
+     * phone refuses the 27-band layout (Advanced EQ) and the 15-band one then
+     * works, Advanced mode is marked unavailable and its curve plays folded
+     * onto 15 bands. If both fail the cause was something else, so the flag
+     * is left alone.
+     */
+    private fun attachWithBestLayout(sessionId: Int): Boolean {
+        attachedStackScale = stackScale()
+        val fine = wantFineLayout()
+        if (attachEngine(sessionId, fine)) return true
+        if (!fine) return false
+        val coarseWorks = attachEngine(sessionId, fine = false)
+        if (coarseWorks) {
+            Log.e(TAG, "27-band PreEQ refused by this phone; Advanced EQ folds onto the 15-band layout")
+            _advancedEqUnavailable.value = true
+        }
+        return coarseWorks
+    }
+
+    private fun attachEngine(sessionId: Int, fine: Boolean): Boolean {
+        return dspEngine.attach(
+            sessionId = sessionId,
+            initialGains = combinedInitialGains(fine),
+            initialPreGainDb = _preGainDb.value,
+            initialPostGainDb = _postGainDb.value,
+            hiResEnabled = _hiResUpscalerEnabled.value,
+            dbfbMode = _dbfbMode.value,
+            surroundMode = _surroundMode.value,
+            hdrDynamicsEnabled = _hdrDynamicsEnabled.value,
+            hdrMode = _hdrMode.value,
+            analogBassEnabled = _analogBassEnabled.value,
+            analogBassDrive = _analogBassDrive.value,
+            analogBassWarmth = _analogBassWarmth.value,
+            analogBassDrift = _analogBassDrift.value,
+            analogBassPultecBoost = _analogBassPultecBoost.value,
+            analogBassPultecCut = _analogBassPultecCut.value,
+            analogBassPultecFreqIndex = _analogBassPultecFreqIndex.value,
+            tubeWarmthEnabled = _tubeWarmthEnabled.value,
+            tubeWarmthIntensity = _tubeWarmthIntensity.value,
+            mobileBassEnabled = _mobileBassEnabled.value,
+            mobileBassIntensity = _mobileBassIntensity.value,
+            harmonicExciterEnabled = _harmonicExciterEnabled.value,
+            harmonicExciterIntensity = _harmonicExciterIntensity.value,
+            bassExtension = featureBassExtension(),
+            trebleExtension = featureTrebleExtension(),
+            mobileBassExtension = mobileBassExtension(),
+            preEqBassPeakDb = preEqBassPeakDb(),
+            preEqTreblePeakDb = preEqTreblePeakDb(),
+            preEqLeftDb = preEqCurve(0),
+            preEqRightDb = preEqCurve(1),
+            volumeHeadroomDb = measureVolumeHeadroom(),
+            bluetoothRoute = currentOutputDeviceApiType in BLUETOOTH_OUTPUT_TYPES,
+            preciseGainStaging = _preciseGainStaging.value,
+            keepFullLoudness = _keepFullLoudness.value,
+            hdrRestorationThreshold = remoteTuning.hdrRestorationThreshold,
+            hdrRestorationKnee = remoteTuning.hdrRestorationKnee,
+            hdrRestorationExpanderRatio = remoteTuning.hdrRestorationExpanderRatio,
+            sbcConditioningEnabled = sbcDynamicsActive(),
+            sbcCrestCutoffHz = SbcEngine.crestBandCutoffHz(digitalFilterEngine.sampleRateHz),
+            preEqCutoffsHz = preEqLayoutHz(fine)
+        )
+    }
+
     private fun detachSession() {
         dspEngine.release()
         scheduleResponseRefresh()
@@ -1933,11 +2287,12 @@ class JadooDspService : Service() {
      * Called when the user opens JadOO via a music player's "External EQ" /
      * "Audio effects" picker (ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL). The
      * player hands us the exact session ID for its own playback — attach to
-     * it directly (skipping dumpsys/global-session resolution) and turn the
-     * master switch on if it wasn't already.
+     * it directly (skipping dumpsys/global-session resolution). The master
+     * switch is the user's: if they turned JadOO off, opening it from a
+     * player keeps it off and only shows the app.
      */
     fun attachExternalSession(sessionId: Int, packageName: String?) {
-        _masterEnabled.value = true
+        if (!_masterEnabled.value) return
         if (packageName != null) {
             _activePackageName.value = packageName
             _activeAppLabel.value = resolveAppLabel(packageName)
@@ -1946,6 +2301,114 @@ class JadooDspService : Service() {
         resolveAndAttachSession(packageName)
         updateNotification()
         saveSession()
+    }
+
+    // -- HearPrint control --------------------------------------------------
+
+    private fun applyHearPrintChange(save: Boolean = true) {
+        recomputeHearPrint()
+        if (_masterEnabled.value) {
+            attachGlobalSession()
+            applyAllBands(manualBandGains.copyOf())
+        }
+        scheduleResponseRefresh()
+        if (save) saveSession()
+    }
+
+    fun setHearPrintEnabled(enabled: Boolean) {
+        _hearPrintEnabled.value = enabled && _hearPrintProfile.value?.complete == true
+        applyHearPrintChange()
+    }
+
+    fun setHearPrintStrength(value: Float) {
+        _hearPrintStrength.value = value.coerceIn(0f, 1f)
+        applyHearPrintChange()
+    }
+
+    /** Saves a finished test for this output and switches HearPrint on. */
+    fun saveHearPrintProfile(profile: HearPrint.Profile) {
+        _hearPrintProfile.value = profile
+        _hearPrintEnabled.value = profile.complete
+        applyHearPrintChange()
+    }
+
+    fun deleteHearPrintProfile() {
+        _hearPrintProfile.value = null
+        _hearPrintEnabled.value = false
+        applyHearPrintChange()
+    }
+
+    /**
+     * Auditions [gains] (a taste A/B side) live, or ends the audition with
+     * null. The PreEQ crossfades over one FFT hop, so switching is click-free.
+     * Not saved: leaving mid-way leaves the saved taste as it was.
+     */
+    fun setTastePreview(gains: FloatArray?) {
+        tastePreviewGains = gains?.copyOf()
+        applyHearPrintChange(save = false)
+    }
+
+    /**
+     * Saves a finished taste for this output as [name], over entry [replace]
+     * (a retake) or as a new one, and makes it the one that plays.
+     */
+    fun saveTaste(profile: Taste.Profile, name: String, replace: Int?) {
+        tastePreviewGains = null
+        _tasteLibrary.value = _tasteLibrary.value.save(profile, name.trim().take(Taste.MAX_NAME), replace)
+        if (_hearPrintProfile.value?.complete == true) _hearPrintEnabled.value = true
+        applyHearPrintChange()
+    }
+
+    /** Plays taste [index]; -1 = hearing only. */
+    fun selectTaste(index: Int) {
+        _tasteLibrary.value = _tasteLibrary.value.select(index)
+        applyHearPrintChange()
+    }
+
+    fun renameTaste(index: Int, name: String) {
+        _tasteLibrary.value = _tasteLibrary.value.rename(index, name)
+        saveSession()
+    }
+
+    fun deleteTaste(index: Int) {
+        _tasteLibrary.value = _tasteLibrary.value.delete(index)
+        applyHearPrintChange()
+    }
+
+    /** True when something is playing, for the taste step's "play a song" hint. */
+    fun isMusicPlaying(): Boolean =
+        (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).isMusicActive
+
+    /**
+     * Test start: release the DP so the tones reach the ear exactly as
+     * generated (no EQ, no trim, no limiter), and take transient exclusive
+     * audio focus so the music app pauses. Nothing is persisted, so a crash
+     * mid-test leaves nothing behind; [endHearPrintTest] re-attaches.
+     */
+    fun beginHearPrintTest() {
+        hearPrintTestActive = true
+        detachSession()
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val req = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build())
+            .build()
+        hearPrintFocusRequest = req
+        try { am.requestAudioFocus(req) } catch (e: Exception) { Log.w(TAG, "HearPrint focus: ${e.message}") }
+        Log.i(TAG, "HearPrint test started: DSP bypassed")
+    }
+
+    fun endHearPrintTest() {
+        if (!hearPrintTestActive) return
+        hearPrintTestActive = false
+        hearPrintFocusRequest?.let {
+            try { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(it) } catch (_: Exception) {}
+        }
+        hearPrintFocusRequest = null
+        if (_masterEnabled.value) resolveAndAttachSession()
+        Log.i(TAG, "HearPrint test ended: DSP restored")
     }
 
     fun setMasterPower(enabled: Boolean) {
@@ -1971,10 +2434,125 @@ class JadooDspService : Service() {
         updateVolumeTracking()
         updateNotification()
         saveSession()
+        // Tasker can run a task on this ("Intent Received" event). Nothing else listens.
+        sendBroadcast(
+            Intent(PowerCommand.ACTION_POWER_CHANGED)
+                .putExtra(PowerCommand.EXTRA_ENABLED, enabled)
+        )
+    }
+
+    /**
+     * Power from outside the Dashboard: the Quick Settings tile and Tasker.
+     * Before the saved session is restored the command is held and applied
+     * right after the restore, so the restore can't undo it.
+     */
+    fun requestPower(command: PowerCommand) {
+        if (!sessionRestored) {
+            pendingPowerCommand = command
+            return
+        }
+        setMasterPower(command.resolve(_masterEnabled.value))
+    }
+
+    /**
+     * The Graphic EQ switch. Off keeps the curve in [graphicEqStash] (saved
+     * with the profile) and flattens the bands; on puts it back. The stash
+     * used to live only in the dashboard's memory, so turning the EQ back on
+     * after a restart gave a flat curve.
+     */
+    fun setGraphicEqEnabled(enabled: Boolean) {
+        // Both curves go in and out of the stash together, so switching
+        // Standard/Advanced while off can't bring a stale curve back.
+        if (enabled) {
+            val stash = _graphicEqStash.value ?: return
+            _graphicEqStash.value = null
+            _fineEqStash.value?.let { writeFineGains(it, apply = false) }
+            _fineEqStash.value = null
+            writeGraphicGains(stash)
+        } else {
+            if (_graphicEqStash.value != null) return
+            _graphicEqStash.value = manualBandGains.copyOf()
+            _fineEqStash.value = fineBandGains.copyOf()
+            writeFineGains(FloatArray(FineEqBands.count), apply = false)
+            writeGraphicGains(FloatArray(EqBands.count))
+        }
+    }
+
+    /**
+     * Standard (15) or Advanced (27) Graphic EQ; only one plays. The PreEQ
+     * layout changes, so this rebuilds. Each mode keeps its own curve; an
+     * empty Advanced curve starts from the Standard one, interpolated.
+     */
+    fun setAdvancedEq(enabled: Boolean) {
+        if (_advancedEq.value == enabled) return
+        if (enabled && fineBandGains.all { it == 0f } && _fineEqStash.value == null) {
+            val seed = _graphicEqStash.value ?: manualBandGains
+            val fine = PreEqResample.interpolateToFine(seed)
+            if (_graphicEqStash.value != null) _fineEqStash.value = fine
+            else writeFineGains(fine, apply = false)
+        }
+        _advancedEq.value = enabled
+        if (_masterEnabled.value) {
+            if (dspEngine.dynamicsProcessing == null) attachGlobalSession() else rebuildDspTopology()
+        }
+        saveSession()
+    }
+
+    fun setFineBandGain(bandIndex: Int, gainDb: Float) {
+        if (bandIndex !in 0 until FineEqBands.count) return
+        _fineEqStash.value = null
+        unstashStandardCurve()
+        val clamped = gainDb.coerceIn(-15f, 15f)
+        fineBandGains[bandIndex] = clamped
+        _fineBandGains.value = fineBandGains.copyOf()
+        if (_masterEnabled.value && _advancedEq.value) {
+            val wasAttached = dspEngine.dynamicsProcessing != null
+            attachGlobalSession()
+            if (wasAttached) applySingleFineBand(bandIndex)
+            refreshHeadroom()
+        }
+        saveSession()
+    }
+
+    /** A whole Advanced curve (preset, reset, undo). 15-band input is interpolated. */
+    fun applyFinePreset(gains: FloatArray) {
+        _fineEqStash.value = null
+        unstashStandardCurve()
+        val fine = if (gains.size == EqBands.count) PreEqResample.interpolateToFine(gains) else gains
+        writeFineGains(fine, apply = true)
+        saveSession()
+    }
+
+    // Editing one curve turns the Graphic EQ back on; the other mode's curve
+    // comes back out of its stash silently instead of being dropped.
+    private fun unstashFineCurve() {
+        _fineEqStash.value?.let { writeFineGains(it, apply = false) }
+        _fineEqStash.value = null
+    }
+
+    private fun unstashStandardCurve() {
+        val stash = _graphicEqStash.value ?: return
+        _graphicEqStash.value = null
+        for (i in 0 until EqBands.count) manualBandGains[i] = stash.getOrElse(i) { 0f }
+        updateBandGains(manualBandGains.copyOf())
+    }
+
+    private fun writeFineGains(gains: FloatArray, apply: Boolean) {
+        for (i in 0 until FineEqBands.count) {
+            fineBandGains[i] = gains.getOrNull(i)?.coerceIn(-15f, 15f) ?: 0f
+        }
+        _fineBandGains.value = fineBandGains.copyOf()
+        if (apply && _masterEnabled.value && _advancedEq.value) {
+            attachGlobalSession()
+            applyAllBands(manualBandGains.copyOf())
+            refreshHeadroom()
+        }
     }
 
     fun setManualBandGain(bandIndex: Int, gainDb: Float) {
         if (bandIndex !in 0 until EqBands.count) return
+        _graphicEqStash.value = null
+        unstashFineCurve()
 
         val clamped = gainDb.coerceIn(-15f, 15f)
         manualBandGains[bandIndex] = clamped
@@ -2007,6 +2585,12 @@ class JadooDspService : Service() {
     }
 
     fun applyPreset(gains: FloatArray) {
+        _graphicEqStash.value = null
+        unstashFineCurve()
+        writeGraphicGains(gains)
+    }
+
+    private fun writeGraphicGains(gains: FloatArray) {
         for (index in 0 until EqBands.count) {
             manualBandGains[index] = gains.getOrNull(index)?.coerceIn(-15f, 15f) ?: 0f
         }
@@ -2267,8 +2851,9 @@ class JadooDspService : Service() {
      * since this is a rare settings change, not something dragged in real time.
      */
     fun setDeviceType(type: DeviceType) {
-        // Locked to General on the phone's own speaker — see applyState.
-        if (currentDeviceKey == "speaker" && type != DeviceType.General) return
+        // The phone speaker takes General or PhoneSpeaker only, and
+        // PhoneSpeaker only there — see DeviceType.allowedOn.
+        if (!type.allowedOn(currentDeviceKey == "speaker")) return
         _deviceType.value = type
         // No user-facing quality slider anymore (it fought the sound too
         // hard at its 0.5 midpoint default, cutting HiRes/Harmonic Exciter
@@ -2294,18 +2879,26 @@ class JadooDspService : Service() {
 
     /**
      * Coalesces dense slider/graph gestures into one frame-paced DSP update.
-     * This prevents repeated full 15-band writes from piling up while retaining
-     * immediate UI state and persistence for every edit.
+     *
+     * One job runs at a time. A change that arrives while it waits or applies
+     * marks it dirty, and it goes round again on the latest bank. The old
+     * version cancelled and restarted the job on every change, so a drag that
+     * sent events faster than the 16 ms delay never reached the DSP until the
+     * finger stopped. The response curve, read back from the DSP, froze with it.
      */
     private fun scheduleDigitalFilterApply() {
-        peqApplyJob?.cancel()
+        peqApplyDirty = true
+        if (peqApplyJob?.isActive == true) return
         peqApplyJob = serviceScope.launch {
-            delay(16L)
-            if (!_masterEnabled.value) return@launch
-            val wasAttached = dspEngine.dynamicsProcessing != null
-            attachGlobalSession()
-            if (wasAttached && dspEngine.dynamicsProcessing != null) applyDigitalFilterToPreEq()
-            refreshHeadroom()
+            while (peqApplyDirty) {
+                peqApplyDirty = false
+                delay(16L)
+                if (!_masterEnabled.value) return@launch
+                val wasAttached = dspEngine.dynamicsProcessing != null
+                attachGlobalSession()
+                if (wasAttached && dspEngine.dynamicsProcessing != null) applyDigitalFilterToPreEq()
+                refreshHeadroom()
+            }
         }
     }
 
@@ -2362,6 +2955,109 @@ class JadooDspService : Service() {
         setPreGain(if (onBluetoothPlan()) 0f else profile.preampDb)
         scheduleDigitalFilterApply()
         saveSession()
+    }
+
+    /**
+     * Loads a saved Parametric EQ preset: its bank and preamp. Written like an
+     * AutoEQ load, but it is the user's own bank, so the AutoEQ label clears.
+     * The preamp goes through setPreGain, as the Parametric preamp slider does.
+     */
+    fun applyParametricPreset(bandsEncoded: String, preampDb: Float) {
+        _autoEqProfileName.value = ""
+        val bands = PeqBandCodec.decode(bandsEncoded)
+        for (i in 0 until DigitalFilterEngine.MAX_BANDS) {
+            digitalFilterEngine.setBand(i, bands.getOrNull(i) ?: DigitalFilterEngine.defaultBand(i))
+        }
+        digitalFilterEngine.enabled = true
+        _digitalFilterEnabled.value = true
+        setPreGain(preampDb)
+        scheduleDigitalFilterApply()
+        saveSession()
+    }
+
+    /** The current Parametric EQ bank, in the form [applyParametricPreset] reads. */
+    fun parametricBandsSnapshot(): String = serializePeqBands()
+
+    // ── Presets from outside the app (notification, widget) ─────────────
+
+    @Volatile private var hasParametricPresets = false
+
+    private val parametricPresetPreferences by lazy { com.jadoo.amp.settings.ParametricPresetPreferences(this) }
+
+    /** The saved Parametric presets, for the widget. */
+    val parametricPresets: kotlinx.coroutines.flow.Flow<List<com.jadoo.amp.settings.ParametricPreset>>
+        get() = parametricPresetPreferences.presets
+
+    /** Name of the saved preset that matches the live bank and preamp, or null. */
+    fun activeParametricPresetName(presets: List<com.jadoo.amp.settings.ParametricPreset>): String? {
+        if (!_digitalFilterEnabled.value) return null
+        val bank = serializePeqBands()
+        return presets.firstOrNull { it.bands == bank && kotlin.math.abs(it.preampDb - _preGainDb.value) < 0.05f }?.name
+    }
+
+    private suspend fun stepParametricPreset(direction: Int) {
+        val presets = parametricPresetPreferences.presets.first()
+        if (presets.isEmpty()) return
+        val current = presets.indexOfFirst { it.name == activeParametricPresetName(presets) }
+        val next = presets[Math.floorMod(current + direction, presets.size)]
+        applyParametricPreset(next.bands, next.preampDb)
+        updateNotification()
+    }
+
+    private suspend fun loadParametricPresetByName(name: String) {
+        val preset = parametricPresetPreferences.presets.first().firstOrNull { it.name == name } ?: return
+        applyParametricPreset(preset.bands, preset.preampDb)
+    }
+
+    private fun serviceAction(action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this, requestCode,
+            Intent(this, JadooDspService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    // ── Compare (hold to hear it without JadOO) ──────────────────────────
+
+    // ── Output device profiles ───────────────────────────────────────────
+
+    /** Every output with a saved profile: key to last-seen label. */
+    val deviceProfiles: kotlinx.coroutines.flow.Flow<List<Pair<String, String>>>
+        get() = sessionPreferences.deviceProfiles
+
+    /**
+     * Puts [sourceKey]'s tuning on the output in use now. HearPrint, the
+     * driver type and the power state stay this output's own: a hearing
+     * profile and a driver type describe this device, not a taste.
+     */
+    fun copyDeviceProfileToCurrent(sourceKey: String) {
+        if (sourceKey == currentDeviceKey) return
+        serviceScope.launch {
+            val source = withContext(Dispatchers.IO) { sessionPreferences.load(sourceKey) } ?: return@launch
+            val here = buildSessionState()
+            importSessionState(source.copy(
+                masterEnabled = here.masterEnabled,
+                hearPrintEnabled = here.hearPrintEnabled,
+                hearPrintStrength = here.hearPrintStrength,
+                hearPrintProfile = here.hearPrintProfile,
+                deviceType = here.deviceType,
+                deviceQualityTier = here.deviceQualityTier,
+                btAutoEqPreampChecked = here.btAutoEqPreampChecked
+            ))
+        }
+    }
+
+    /** Deletes a saved output's profile. The output in use can't be forgotten. */
+    fun forgetDevice(key: String) {
+        if (key == currentDeviceKey) return
+        serviceScope.launch(Dispatchers.IO) { sessionPreferences.forgetDevice(key) }
+    }
+
+    /** HearPrint and taste both off, in one write. The taste library stays; only the selection clears. */
+    fun disableHearPrintAndTaste() {
+        tastePreviewGains = null
+        _tasteLibrary.value = _tasteLibrary.value.select(-1)
+        _hearPrintEnabled.value = false
+        applyHearPrintChange()
     }
 
     /** Switches Classic/New. Band count changes with it, so this rebuilds like the toggle does. */
@@ -2457,6 +3153,13 @@ class JadooDspService : Service() {
             Log.d(TAG, "rebuildDspTopology skipped — no active session")
             return
         }
+        // The HearPrint tone test needs the raw output. A profile switch (route
+        // change) landing mid-test used to re-attach the DSP under the tones;
+        // endHearPrintTest attaches with whatever state is current by then.
+        if (hearPrintTestActive) {
+            Log.d(TAG, "rebuildDspTopology skipped — HearPrint test running")
+            return
+        }
 
         if (!hasActiveDspFeatures()) {
             // The toggle that triggered this rebuild was the last active
@@ -2468,49 +3171,27 @@ class JadooDspService : Service() {
         }
         _dspBypassed.value = false
 
-        attachedStackScale = stackScale()
-        val attached = dspEngine.attach(
-            sessionId = sessionId,
-            initialGains = combinedInitialGains(),
-            initialPreGainDb = _preGainDb.value,
-            initialPostGainDb = _postGainDb.value,
-            hiResEnabled = _hiResUpscalerEnabled.value,
-            dbfbMode = _dbfbMode.value,
-            surroundMode = _surroundMode.value,
-            hdrDynamicsEnabled = _hdrDynamicsEnabled.value,
-            hdrMode = _hdrMode.value,
-            analogBassEnabled = _analogBassEnabled.value,
-            analogBassDrive = _analogBassDrive.value,
-            analogBassWarmth = _analogBassWarmth.value,
-            analogBassDrift = _analogBassDrift.value,
-            analogBassPultecBoost = _analogBassPultecBoost.value,
-            analogBassPultecCut = _analogBassPultecCut.value,
-            analogBassPultecFreqIndex = _analogBassPultecFreqIndex.value,
-            tubeWarmthEnabled = _tubeWarmthEnabled.value,
-            tubeWarmthIntensity = _tubeWarmthIntensity.value,
-            mobileBassEnabled = _mobileBassEnabled.value,
-            mobileBassIntensity = _mobileBassIntensity.value,
-            harmonicExciterEnabled = _harmonicExciterEnabled.value,
-            harmonicExciterIntensity = _harmonicExciterIntensity.value,
-            bassExtension = featureBassExtension(),
-            trebleExtension = featureTrebleExtension(),
-            mobileBassExtension = mobileBassExtension(),
-            preEqBassPeakDb = preEqBassPeakDb(),
-            preEqTreblePeakDb = preEqTreblePeakDb(),
-            preEqLeftDb = preEqCurve(0),
-            preEqRightDb = preEqCurve(1),
-            volumeHeadroomDb = measureVolumeHeadroom(),
-            bluetoothRoute = currentOutputDeviceApiType in BLUETOOTH_OUTPUT_TYPES,
-            preciseGainStaging = _preciseGainStaging.value,
-            keepFullLoudness = _keepFullLoudness.value,
-            hdrRestorationThreshold = remoteTuning.hdrRestorationThreshold,
-            hdrRestorationKnee = remoteTuning.hdrRestorationKnee,
-            hdrRestorationExpanderRatio = remoteTuning.hdrRestorationExpanderRatio,
-            sbcConditioningEnabled = sbcDynamicsActive(),
-            sbcCrestCutoffHz = SbcEngine.crestBandCutoffHz(digitalFilterEngine.sampleRateHz)
-        )
+        val attached = attachWithBestLayout(sessionId)
         if (attached) {
             applyAllBands(manualBandGains.copyOf())
+            // The trim and budget readouts (and the home curve) follow the new
+            // topology; attachSession already did this, a rebuild did not.
+            publishGainStagingReadout()
+        }
+    }
+
+    /** Last accepted ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION: package and time. */
+    private var lastEffectSessionOpen: Pair<String?, Long>? = null
+
+    /** An installed app that is not JadOO itself or a shared system id. */
+    private fun isGenuinePlayerPackage(pkg: String?): Boolean {
+        if (pkg.isNullOrBlank() || pkg == packageName || isSystemAudioId(pkg)) return false
+        return try {
+            packageManager.getApplicationInfo(pkg, 0)
+            true
+        } catch (_: Exception) {
+            Log.w("JadooDspService", "Ignored audio-effect session broadcast for unknown package")
+            false
         }
     }
 
@@ -2702,12 +3383,14 @@ class JadooDspService : Service() {
      * touching exactly one band).
      */
     /** Sum of every tonal contributor for one PreEQ band, before the L/R surround split. */
-    private fun combinedCenteredGain(index: Int, graphicGain: Float, mode: SurroundMode): Float {
+    private fun combinedCenteredGain(
+        index: Int, graphicGain: Float, mode: SurroundMode, includePeq: Boolean = true
+    ): Float {
         // Gain across this PreEQ band's real cutoff span, not sampled at one
         // point — see DigitalFilterEngine.evaluateBandGainDb for why a
         // single-point sample silently swallowed narrow (high-Q) PEQ filters
         // that didn't happen to land on one of the 15 fixed centres.
-        val peqGain = parametricEqShape(index)
+        val peqGain = if (includePeq) parametricEqShape(index) else 0f
         val hdrAirBoost = when {
             !_hdrDynamicsEnabled.value -> 0f
             _hdrMode.value != HdrMode.Restoration -> 0f
@@ -2763,8 +3446,9 @@ class JadooDspService : Service() {
         // selector a sound of its own rather than only scaling other features.
         val deviceCorrection = deviceCorrectionShape(index)
 
+        // HearPrint's shared part; the ear difference goes through channelDifferential.
         val baseGain = graphicGain + peqGain + hdrAirBoost + tubeWarmthShape +
-            sbcPreEmphasis + loudnessShape + deviceCorrection
+            sbcPreEmphasis + loudnessShape + deviceCorrection + hearPrintCentered(index)
 
         val stack = stackScale()
         val surroundScale = if (EqBands.frequencies[index] <= DspEngine.BT_BASS_ZONE_TOP_HZ) stack.bass else stack.treble
@@ -2777,42 +3461,88 @@ class JadooDspService : Service() {
      * used to be — left every other tonal feature to glide in over 60 ms
      * after each rebuild: an audible tonal sweep on every feature toggle.
      */
-    private fun combinedInitialGains(): FloatArray {
+    private fun combinedInitialGains(fine: Boolean = false): FloatArray {
+        recomputeHearPrint()
         val mode = _surroundMode.value
+        if (fine) return FloatArray(FineEqBands.count) { i -> fineCenteredGain(i, mode).coerceIn(-15f, 15f) }
         return FloatArray(EqBands.count) { i ->
-            combinedCenteredGain(i, manualBandGains.getOrElse(i) { 0f }, mode).coerceIn(-15f, 15f)
+            combinedCenteredGain(i, graphicCoarse(i), mode).coerceIn(-15f, 15f)
         }
     }
-
-    private var responseJob: Job? = null
 
     /**
-     * Re-reads the engine's real response for the dashboard curve once the
-     * writes settle — after the 60 ms PreEQ glides, and once per burst rather
-     * than per band. See DspEngine.staticResponseDb.
+     * One band of the 27-band PreEQ (Advanced Graphic EQ), centred part: the
+     * advanced curve, the parametric EQ over this band's own span, and every
+     * other contributor (still defined on 15 bands) resampled onto it.
      */
-    private fun scheduleResponseRefresh() {
-        responseJob?.cancel()
-        responseJob = serviceScope.launch {
-            delay(150)
-            val rate = digitalFilterEngine.sampleRateHz.toInt().takeIf { it > 0 } ?: 48_000
-            val curve = withContext(Dispatchers.Default) {
-                dspEngine.staticResponseDb(DpResponse.DISPLAY_FREQUENCIES_HZ, rate)
-            }
-            _responseCurveDb.value = curve ?: FloatArray(DpResponse.DISPLAY_FREQUENCIES_HZ.size)
+    private fun fineCenteredGain(i: Int, mode: SurroundMode): Float {
+        val w = PreEqResample.fineFromCoarse[i]
+        var others = 0f
+        for (j in w.indices) {
+            if (w[j] > 0f) others += w[j] * combinedCenteredGain(j, 0f, mode, includePeq = false)
         }
+        return others + fineBandGains[i] + parametricEqShapeFine(i)
     }
 
-    private fun writeCombinedBand(index: Int, graphicGain: Float, mode: SurroundMode) {
-        val centered = combinedCenteredGain(index, graphicGain, mode)
+    /** [channelDifferential] resampled onto 27-band slot [i]. */
+    private fun fineChannelDifferential(mode: SurroundMode, i: Int): Float {
+        val w = PreEqResample.fineFromCoarse[i]
+        var diff = 0f
+        for (j in w.indices) if (w[j] > 0f) diff += w[j] * channelDifferential(mode, j)
+        return diff
+    }
+
+    private fun writeFineBand(i: Int, mode: SurroundMode) {
+        val centered = fineCenteredGain(i, mode)
         scheduleResponseRefresh()
-        val diff = surroundChannelDifferential(mode, index)
+        writePreEqBand(i, centered, fineChannelDifferential(mode, i))
+    }
+
+    private fun writePreEqBand(index: Int, centered: Float, diff: Float) {
         if (diff == 0f) {
             dspEngine.setPreEqBandGainAllChannels(index, centered.coerceIn(-15f, 15f))
         } else {
             dspEngine.setPreEqBandGainByChannel(0, index, (centered + diff / 2f).coerceIn(-15f, 15f))
             dspEngine.setPreEqBandGainByChannel(1, index, (centered - diff / 2f).coerceIn(-15f, 15f))
         }
+    }
+
+    private var responseJob: Job? = null
+    private var responseDirty = false
+
+    /**
+     * Re-reads the engine's real response for the dashboard curve. Runs at most
+     * every [RESPONSE_REFRESH_INTERVAL_MS] while changes keep coming, and once
+     * more after the last one, so the curve follows a drag and always ends on
+     * the final state. See DspEngine.staticResponseDb.
+     */
+    private fun scheduleResponseRefresh() {
+        // Same coalescing as scheduleDigitalFilterApply, but on a short interval:
+        // a drag refreshes the curve about 30 times a second instead of only
+        // after it stops. The old trailing 150 ms debounce never fired mid-drag.
+        responseDirty = true
+        if (responseJob?.isActive == true) return
+        responseJob = serviceScope.launch {
+            while (responseDirty) {
+                responseDirty = false
+                delay(RESPONSE_REFRESH_INTERVAL_MS)
+                val rate = digitalFilterEngine.sampleRateHz.toInt().takeIf { it > 0 } ?: 48_000
+                val curve = withContext(Dispatchers.Default) {
+                    dspEngine.staticResponseDb(DpResponse.DISPLAY_FREQUENCIES_HZ, rate)
+                }
+                _responseCurveDb.value = curve ?: FloatArray(DpResponse.DISPLAY_FREQUENCIES_HZ.size)
+            }
+        }
+    }
+
+    /** Left minus right for one band: Surround's split plus HearPrint's ear difference. */
+    private fun channelDifferential(mode: SurroundMode, index: Int): Float =
+        surroundChannelDifferential(mode, index) + hearPrintEarDiff[index]
+
+    private fun writeCombinedBand(index: Int, graphicGain: Float, mode: SurroundMode) {
+        val centered = combinedCenteredGain(index, graphicGain, mode)
+        scheduleResponseRefresh()
+        writePreEqBand(index, centered, channelDifferential(mode, index))
     }
 
     /**
@@ -2830,9 +3560,32 @@ class JadooDspService : Service() {
     private fun applySingleBand(index: Int, gainDb: Float) {
         try {
             if (dspEngine.dynamicsProcessing == null) return
+            if (_advancedEq.value) return  // the 15-band curve is silent in Advanced mode
             writeCombinedBand(index, gainDb, _surroundMode.value)
         } catch (e: Exception) {
             Log.w(TAG, "applySingleBand skipped: ${e.message}")
+        }
+    }
+
+    /**
+     * Fast path for one Advanced EQ band. On the 27-band layout only band
+     * [index] changes; folded onto 15 bands (layout refused) the one or two
+     * coarse bands it overlaps are rewritten.
+     */
+    private fun applySingleFineBand(index: Int) {
+        try {
+            if (dspEngine.dynamicsProcessing == null) return
+            val mode = _surroundMode.value
+            if (fineLayoutLive()) {
+                writeFineBand(index, mode)
+            } else {
+                val w = PreEqResample.coarseFromFine
+                for (j in 0 until EqBands.count) {
+                    if (w[j][index] > 0f) writeCombinedBand(j, graphicCoarse(j), mode)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "applySingleFineBand skipped: ${e.message}")
         }
     }
 
@@ -2843,11 +3596,19 @@ class JadooDspService : Service() {
         // (several call sites invoke this directly from UI callbacks without
         // their own try/catch).
         try {
+            recomputeHearPrint()
             if (dspEngine.dynamicsProcessing == null) return
             val mode = _surroundMode.value
             dspEngine.setPreGain(_preGainDb.value)
-            for (index in 0 until EqBands.count) {
-                writeCombinedBand(index, gains.getOrNull(index) ?: 0f, mode)
+            if (fineLayoutLive()) {
+                for (index in 0 until FineEqBands.count) writeFineBand(index, mode)
+            } else {
+                // Advanced curve folded onto 15 bands when the 27-band layout
+                // isn't live (refused by the phone, or mid-switch).
+                val coarse = if (_advancedEq.value) graphicCoarseCurve() else gains
+                for (index in 0 until EqBands.count) {
+                    writeCombinedBand(index, coarse.getOrNull(index) ?: 0f, mode)
+                }
             }
             // Any full rewrite can move the curve's level (loudness tracking,
             // PEQ, AutoEQ, Surround, presets), so the level-match trim follows.

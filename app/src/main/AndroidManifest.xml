@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Haptic feedback on sliders, steppers and toggles (normal permission). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- REQUEST_INSTALL_PACKAGES, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS and the
@@ -38,6 +40,7 @@
         android:label="JadOO DSP"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
         tools:targetApi="36">
         <activity
             android:name=".MainActivity"
@@ -70,6 +73,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="application/json" />
             </intent-filter>
+            <!-- Long-press on the Quick Settings tile opens the app here.
+                 See automation/PowerTileService. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- Long-press launcher shortcuts: power, Parametric EQ, Devices, signal chain. -->
+            <meta-data android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <service android:name=".audio.JadooDspService"
@@ -93,6 +105,48 @@
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
+        </receiver>
+
+        <!-- Quick Settings tile: tap toggles the DSP master power. Shown in the
+             tile picker as "JadOO DSP". -->
+        <service android:name=".automation.PowerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="JadOO DSP"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Tasker and other automation apps. Send action
+             com.jadoo.amp.action.POWER with extra state = on | off | toggle.
+             Exported on purpose; see automation/PowerBroadcastReceiver and docs/TASKER.md. -->
+        <receiver android:name=".automation.PowerBroadcastReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.jadoo.amp.action.POWER" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Home-screen widgets. See widget/JadooWidgets. -->
+        <receiver android:name=".widget.PowerWidgetProvider"
+            android:label="@string/widget_power_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_power_info" />
+        </receiver>
+        <receiver android:name=".widget.EqWidgetProvider"
+            android:label="@string/widget_eq_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_eq_info" />
         </receiver>
 
         </application>

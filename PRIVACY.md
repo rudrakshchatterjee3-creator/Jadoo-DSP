@@ -1,6 +1,6 @@
 # JadOO DSP Privacy Policy
 
-_Last updated: 29 September 2026_
+_Last updated: 24 November 2026_
 
 JadOO DSP is an audio equalizer and effects app for Android, developed by Rudraksh Chatterjee. This policy explains what the app does with information on your device.
 
@@ -15,6 +15,8 @@ Everything below stays on your device unless you choose to share it yourself.
 - **Your settings.** Equalizer curves, presets, effect settings and per-app / per-device profiles are stored in the app's private storage.
 - **Which app is playing audio.** To apply per-app profiles and attach its effects to the right audio stream, the app reads the package name of the app currently playing audio (for example, your music player). This is used only on the device and is not stored anywhere except alongside the profile you created for that app.
 - **Connected audio device names.** The name of your connected headphones or speaker is used to keep separate settings for each device and, in the GitHub version, to suggest searching the AutoEQ database for that model. It is not sent anywhere — the search runs on your device.
+- **HearPrint and taste results.** The quietest level you heard at each test tone, the date of the test, and the tastes you saved (how much bass, warmth, clarity and air you chose, and the names you gave them) are stored in the app's private storage, per output device. They are a sound setting, not medical data, and they are never sent anywhere. Deleting a HearPrint or a taste in the app removes it. They are included in a settings backup only when you make one yourself.
+- **Language choice.** The app language you pick is stored on your device.
 - **Crash reports.** If the app crashes, a report containing the app version, device model, Android version and a technical stack trace is saved in the app's private storage. It is only sent anywhere if you tap "Share crash report" and pick where to send it yourself.
 - **Settings backups.** "Backup & Restore" writes your settings to a file you choose, and reads files you choose to import. The app does not upload these files.
 - **Optional DUMP permission.** If you grant this permission yourself via ADB, the app reads system audio-session information on the device to find the active audio stream. That information is not stored or transmitted.

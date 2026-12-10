@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +40,8 @@ import com.jadoo.amp.audio.JadooDspService
 import com.jadoo.amp.audio.SurroundMode
 import com.jadoo.amp.settings.BackupCodec
 import com.jadoo.amp.settings.EqPresetPreferences
+import com.jadoo.amp.settings.FullBackup
+import com.jadoo.amp.settings.ParametricPresetPreferences
 import com.jadoo.amp.settings.SavedEqPreset
 import com.jadoo.amp.settings.SessionState
 import com.jadoo.amp.settings.OnboardingPreferences
@@ -76,10 +79,15 @@ class MainActivity : ComponentActivity() {
     // Set when launched via "Share to JadOO DSP" or tapping a .json file
     // directly (see handleIncomingBackupIntent). Consumed once audioService is bound.
     private var pendingBackupUri by mutableStateOf<Uri?>(null)
+    // A screen asked for from outside — widget, launcher shortcut. Consumed by the dashboard.
+    private var pendingOpenScreen by mutableStateOf<String?>(null)
+    // The launcher's power shortcut: toggled once the service is bound.
+    private var pendingPowerToggle by mutableStateOf(false)
     // Decoded import waiting for user to name it before saving as a custom profile
     private var pendingImportData by mutableStateOf<BackupCodec.DecodedBackup?>(null)
     private lateinit var themePreferences: ThemePreferences
     private lateinit var eqPresetPreferences: EqPresetPreferences
+    private lateinit var parametricPresetPreferences: ParametricPresetPreferences
     private lateinit var onboardingPreferences: OnboardingPreferences
 
     private val connection = object : ServiceConnection {
@@ -95,12 +103,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Per-app language on Android 9-12; a no-op on 13+. See [AppLocale]. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         requestHighestRefreshRate()
         themePreferences = ThemePreferences(this)
         eqPresetPreferences = EqPresetPreferences(this)
+        parametricPresetPreferences = ParametricPresetPreferences(this)
         onboardingPreferences = OnboardingPreferences(this)
         // One-time, read-once-before-Compose-starts check for whether this
         // install already has a completed onboarding — see
@@ -116,6 +130,7 @@ class MainActivity : ComponentActivity() {
         refreshDumpPermission()
         handleExternalEqIntent(intent)
         handleIncomingBackupIntent(intent)
+        handleOpenScreenIntent(intent)
 
         ContextCompat.startForegroundService(
             this,
@@ -151,11 +166,14 @@ class MainActivity : ComponentActivity() {
             // then plays the eclipse, which commits the latter mid-animation
             // — so the whole-subtree invalidation happens under an opaque
             // curtain instead of in front of the user. See ThemeTransition.
-            val motionEnabled = rememberMotionEnabled()
-            val transition = rememberThemeTransitionState(motionEnabled)
             var appliedSettings by remember { mutableStateOf<ThemeSettings?>(null) }
             val themeSettings = persistedThemeSettings ?: ThemeSettings()
             val effectiveSettings = appliedSettings ?: themeSettings
+            // Low-power mode, resolved once from the live switch (not the latched
+            // appearance), battery saver and battery level. The eclipse follows it too.
+            val lowPower = com.jadoo.amp.ui.theme.rememberLowPowerActive(themeSettings.lowPower)
+            val motionEnabled = rememberMotionEnabled() && !lowPower
+            val transition = rememberThemeTransitionState(motionEnabled)
 
             // First REAL resolution (persistedThemeSettings != null, i.e. an
             // actual DataStore emission, not the loading placeholder), and
@@ -182,7 +200,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            JadOOampTheme(spec = themeSpec) {
+            JadOOampTheme(spec = themeSpec, lowPower = lowPower) {
+                com.jadoo.amp.ui.haptics.ProvideJadooHaptics(enabled = themeSettings.haptics) {
                 ThemeTransitionHost(state = transition) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -252,29 +271,30 @@ class MainActivity : ComponentActivity() {
 
                     if (showBatteryDialog) {
                         JadooAlertDialog(
-                            onDismissRequest = { showBatteryDialog = false },
-                            title = { Text("Allow unrestricted background usage") },
+                            onDismissRequest = { showBatteryDialog = false; markBatteryPromptAnswered() },
+                            title = { Text(stringResource(R.string.shr_battery_title)) },
                             text = {
                                 Text(
                                     if (canRequestBatteryExemptionDirectly())
-                                        "Some OEM ROMs may stop the JadOO DSP engine after a few seconds. Allow JadOO DSP to ignore battery optimizations so the DSP can keep running while music plays."
+                                        stringResource(R.string.shr_battery_body_direct)
                                     else
-                                        "Some OEM ROMs may stop the JadOO DSP engine after a few seconds. On the next screen, find JadOO DSP and set it to \"Don't optimize\" so the DSP can keep running while music plays."
+                                        stringResource(R.string.shr_battery_body_settings)
                                 )
                             },
                             confirmButton = {
                                 TextButton(
                                     onClick = {
                                         showBatteryDialog = false
+                                        markBatteryPromptAnswered()
                                         requestBatteryOptimizationExemption()
                                     }
                                 ) {
-                                    Text("Allow")
+                                    Text(stringResource(R.string.shr_allow))
                                 }
                             },
                             dismissButton = {
-                                TextButton(onClick = { showBatteryDialog = false }) {
-                                    Text("Later")
+                                TextButton(onClick = { showBatteryDialog = false; markBatteryPromptAnswered() }) {
+                                    Text(stringResource(R.string.shr_later))
                                 }
                             }
                         )
@@ -286,24 +306,24 @@ class MainActivity : ComponentActivity() {
                                 CrashHandler.reportFile(this@MainActivity).delete()
                                 crashReportText = null
                             },
-                            title = { Text("JadOO DSP crashed last time") },
-                            text = { Text("Sharing this report helps get it fixed — it's just device info and a stack trace, no personal data.") },
+                            title = { Text(stringResource(R.string.shr_crash_title)) },
+                            text = { Text(stringResource(R.string.shr_crash_body)) },
                             confirmButton = {
                                 TextButton(onClick = {
                                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_TEXT, report)
                                     }
-                                    startActivity(Intent.createChooser(sendIntent, "Share crash report"))
+                                    startActivity(Intent.createChooser(sendIntent, getString(R.string.shr_crash_share)))
                                     CrashHandler.reportFile(this@MainActivity).delete()
                                     crashReportText = null
-                                }) { Text("Share crash report") }
+                                }) { Text(stringResource(R.string.shr_crash_share)) }
                             },
                             dismissButton = {
                                 TextButton(onClick = {
                                     CrashHandler.reportFile(this@MainActivity).delete()
                                     crashReportText = null
-                                }) { Text("Dismiss") }
+                                }) { Text(stringResource(R.string.shr_crash_dismiss)) }
                             }
                         )
                     }
@@ -314,6 +334,7 @@ class MainActivity : ComponentActivity() {
                     }   // end when(onboardingDone)
                 }
                 }   // end ThemeTransitionHost
+                }   // end ProvideJadooHaptics
             }
         }
     }
@@ -357,6 +378,7 @@ class MainActivity : ComponentActivity() {
         val sessionId by audioService?.audioSessionId?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
         val activePackageName by audioService?.activeAppLabel?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
         val currentOutputDevice by audioService?.currentOutputDevice?.collectAsState(initial = "Phone Speaker") ?: remember { mutableStateOf("Phone Speaker") }
+        val graphicEqStashed by (audioService?.graphicEqStash?.collectAsState(initial = null) ?: remember { mutableStateOf<FloatArray?>(null) })
         val masterEnabled by audioService?.masterEnabled?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
         val dspBypassed by audioService?.dspBypassed?.collectAsState(initial = true) ?: remember { mutableStateOf(true) }
         val preGainDb by audioService?.preGainDb?.collectAsState(initial = 0f) ?: remember { mutableFloatStateOf(0f) }
@@ -367,7 +389,12 @@ class MainActivity : ComponentActivity() {
         val dbfbMode by audioService?.dbfbMode?.collectAsState(initial = DbfbMode.Off) ?: remember { mutableStateOf(DbfbMode.Off) }
         val surroundMode by audioService?.surroundMode?.collectAsState(initial = SurroundMode.Off) ?: remember { mutableStateOf(SurroundMode.Off) }
         val bandGains by audioService?.bandGains?.collectAsState(initial = FloatArray(EqBands.count)) ?: remember { mutableStateOf(FloatArray(EqBands.count)) }
+        val fineBandGains by audioService?.fineBandGainsFlow?.collectAsState(initial = FloatArray(com.jadoo.amp.audio.FineEqBands.count))
+            ?: remember { mutableStateOf(FloatArray(com.jadoo.amp.audio.FineEqBands.count)) }
+        val advancedEq by audioService?.advancedEq?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
+        val advancedEqUnavailable by audioService?.advancedEqUnavailable?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
         val userPresets by eqPresetPreferences.presets.collectAsState(initial = emptyList())
+        val parametricPresets by parametricPresetPreferences.presets.collectAsState(initial = emptyList())
         // Analog Bass
         val analogBassEnabled by audioService?.analogBassEnabled?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
         val analogBassDrive by audioService?.analogBassDrive?.collectAsState(initial = 0.4f) ?: remember { mutableFloatStateOf(0.4f) }
@@ -408,6 +435,17 @@ class MainActivity : ComponentActivity() {
         val selectedPresetName by audioService?.selectedPresetName?.collectAsState(initial = "") ?: remember { mutableStateOf("") }
         val responseCurveDb by audioService?.responseCurveDb?.collectAsState(initial = FloatArray(DpResponse.DISPLAY_FREQUENCIES_HZ.size)) ?: remember { mutableStateOf(FloatArray(DpResponse.DISPLAY_FREQUENCIES_HZ.size)) }
         val autoEqProfileName by audioService?.autoEqProfileName?.collectAsState(initial = "") ?: remember { mutableStateOf("") }
+        val hearPrintEnabled by audioService?.hearPrintEnabled?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
+        val hearPrintStrength by audioService?.hearPrintStrength?.collectAsState(initial = 0.5f) ?: remember { mutableFloatStateOf(0.5f) }
+        val hearPrintProfile by audioService?.hearPrintProfile?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
+        val hearPrintCurve by audioService?.hearPrintCurveFlow?.collectAsState(initial = FloatArray(EqBands.count))
+            ?: remember { mutableStateOf(FloatArray(EqBands.count)) }
+        val hearPrintEarDiff by audioService?.hearPrintEarDiffFlow?.collectAsState(initial = FloatArray(EqBands.count))
+            ?: remember { mutableStateOf(FloatArray(EqBands.count)) }
+        val tasteLibrary by audioService?.tasteLibrary?.collectAsState(initial = com.jadoo.amp.audio.Taste.Library())
+            ?: remember { mutableStateOf(com.jadoo.amp.audio.Taste.Library()) }
+        val tasteCurve by audioService?.tasteCurveFlow?.collectAsState(initial = FloatArray(EqBands.count))
+            ?: remember { mutableStateOf(FloatArray(EqBands.count)) }
 
         // Per-app profiles — activePackageName above is the human-readable
         // label; the raw package is what keys a profile, so it's collected
@@ -446,14 +484,47 @@ class MainActivity : ComponentActivity() {
             var nameError by remember(pendingImport) { mutableStateOf<String?>(null) }
             JadooAlertDialog(
                 onDismissRequest = { pendingImportData = null },
-                title = { Text("Save Imported Profile") },
+                title = {
+                    Text(stringResource(
+                        if (pendingImport.allSettings != null) R.string.shr_restore_title else R.string.shr_import_title
+                    ))
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Give this imported profile a name. It'll be saved separately - your current device profile won't be changed.")
+                        val allSettings = pendingImport.allSettings
+                        if (allSettings != null) {
+                            Text(stringResource(R.string.shr_restore_all_body))
+                            FilledTonalButton(
+                                onClick = {
+                                    lifecycleScope.launch {
+                                        val service = audioService
+                                        service?.cancelPendingSave()
+                                        FullBackup.restore(applicationContext, allSettings)
+                                        pendingImport.eqPresets.forEach { eqPresetPreferences.savePreset(it.name, it.gains) }
+                                        pendingImport.parametricPresets.forEach {
+                                            parametricPresetPreferences.savePreset(it.name, it.preampDb, it.bands)
+                                        }
+                                        service?.reloadAfterRestore()
+                                        pendingImportData = null
+                                        android.widget.Toast.makeText(
+                                            this@MainActivity, R.string.shr_restore_done, android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                        val language = pendingImport.language
+                                        if (language != AppLocale.selectedTag(this@MainActivity)) {
+                                            AppLocale.select(this@MainActivity, language)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.shr_restore_all)) }
+                            Text(stringResource(R.string.shr_restore_or_save))
+                        } else {
+                            Text(stringResource(R.string.shr_import_body))
+                        }
                         OutlinedTextField(
                             value = profileName,
                             onValueChange = { profileName = it; nameError = null },
-                            label = { Text("Profile name") },
+                            label = { Text(stringResource(R.string.shr_import_name_label)) },
                             isError = nameError != null,
                             supportingText = nameError?.let { { Text(it) } },
                             singleLine = true,
@@ -464,37 +535,48 @@ class MainActivity : ComponentActivity() {
                 confirmButton = {
                     TextButton(onClick = {
                         val name = profileName.trim()
-                        if (name.isBlank()) { nameError = "Please enter a name"; return@TextButton }
+                        if (name.isBlank()) { nameError = this@MainActivity.getString(R.string.shr_import_name_empty); return@TextButton }
                         lifecycleScope.launch {
                             val exists = audioService?.profileExists(name) ?: false
                             if (exists) {
-                                nameError = "Name already exists - try another"
+                                nameError = this@MainActivity.getString(R.string.shr_import_name_exists)
                             } else {
                                 audioService?.saveAsCustomProfile(name, pendingImport.sessionState)
                                 pendingImport.eqPresets.forEach { preset ->
                                     eqPresetPreferences.savePreset(preset.name, preset.gains)
                                 }
+                                pendingImport.parametricPresets.forEach { preset ->
+                                    parametricPresetPreferences.savePreset(preset.name, preset.preampDb, preset.bands)
+                                }
                                 pendingImportData = null
                             }
                         }
-                    }) { Text("Save") }
+                    }) { Text(stringResource(R.string.shr_save)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingImportData = null }) { Text("Cancel") }
+                    TextButton(onClick = { pendingImportData = null }) { Text(stringResource(R.string.shr_cancel)) }
                 }
             )
         }
 
         // Export/import: SAF pickers write/read a single JSON backup file
-        // covering the active device profile's SessionState plus every
-        // saved EQ preset — see BackupCodec.
+        // holding every setting: all output devices, per-app and custom
+        // profiles, both preset lists, appearance and language — see
+        // BackupCodec and FullBackup.
         val exportLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("application/json")
         ) { uri ->
             val service = audioService ?: return@rememberLauncherForActivityResult
             if (uri == null) return@rememberLauncherForActivityResult
             lifecycleScope.launch {
-                val json = BackupCodec.encode(service.exportSessionState(), eqPresetPreferences.presets.first())
+                service.persistNow()
+                val json = BackupCodec.encode(
+                    state = service.exportSessionState(),
+                    presets = eqPresetPreferences.presets.first(),
+                    parametricPresets = parametricPresetPreferences.presets.first(),
+                    allSettings = FullBackup.snapshot(applicationContext),
+                    language = AppLocale.selectedTag(this@MainActivity)
+                )
                 runCatching {
                     contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
                 }
@@ -508,6 +590,16 @@ class MainActivity : ComponentActivity() {
         // directly in a file manager (see handleIncomingBackupIntent) — runs
         // it through the same import path as the in-app picker above, once
         // audioService is actually bound.
+        LaunchedEffect(audioService, pendingPowerToggle) {
+            val service = audioService ?: return@LaunchedEffect
+            if (pendingPowerToggle) {
+                pendingPowerToggle = false
+                service.setMasterPower(!service.masterEnabled.value)
+            }
+        }
+        val currentDeviceKey by audioService?.currentDeviceKeyFlow?.collectAsState() ?: remember { mutableStateOf("speaker") }
+        val deviceProfiles by audioService?.deviceProfiles?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+
         LaunchedEffect(audioService, pendingBackupUri) {
             val uri = pendingBackupUri
             if (uri != null && audioService != null) {
@@ -575,6 +667,34 @@ class MainActivity : ComponentActivity() {
             digitalFilterEnabled = digitalFilterEnabled,
             digitalFilterBandStates = digitalFilterBandStates,
             savedPresets = savedPresets,
+            defaultEqPresets = remember(remoteContent) { remoteContent.presets.map { SavedEqPreset(it.name, it.gains) } },
+            hearPrint = audioService?.let { service ->
+                com.jadoo.amp.ui.HearPrintUi(
+                    enabled = hearPrintEnabled,
+                    strength = hearPrintStrength,
+                    profile = hearPrintProfile,
+                    curve = hearPrintCurve,
+                    earDiff = hearPrintEarDiff,
+                    onSpeaker = currentOutputDevice == "Phone Speaker",
+                    onEnabledChange = service::setHearPrintEnabled,
+                    onStrengthChange = service::setHearPrintStrength,
+                    onCompare = service::setHearPrintCompare,
+                    onSave = service::saveHearPrintProfile,
+                    onDelete = service::deleteHearPrintProfile,
+                    beginTest = service::beginHearPrintTest,
+                    endTest = service::endHearPrintTest,
+                    tasteLibrary = tasteLibrary,
+                    tasteCurve = tasteCurve,
+                    onTastePreview = service::setTastePreview,
+                    onSaveTaste = service::saveTaste,
+                    onSelectTaste = service::selectTaste,
+                    onRenameTaste = service::renameTaste,
+                    onDeleteTaste = service::deleteTaste,
+                    isMusicPlaying = service::isMusicPlaying,
+                    outputKey = currentOutputDevice,
+                    onDisableBoth = service::disableHearPrintAndTaste
+                )
+            },
             // currentAppearance, NOT themeSettings — themeSettings is the raw
             // DataStore-collected value, which only catches up to a toggle
             // once the async write's Flow re-emits. Reading it here made the
@@ -622,6 +742,14 @@ class MainActivity : ComponentActivity() {
             onPresetSelected = { gains ->
                 audioService?.applyPreset(gains)
             },
+            graphicEqOff = graphicEqStashed != null,
+            onGraphicEqEnabledChanged = { on -> audioService?.setGraphicEqEnabled(on) },
+            advancedEq = advancedEq,
+            advancedEqUnavailable = advancedEqUnavailable,
+            fineBandGains = fineBandGains,
+            onAdvancedEqChanged = { on -> audioService?.setAdvancedEq(on) },
+            onFineBandLevelChanged = { band, level -> audioService?.setFineBandGain(band, level) },
+            onFinePresetSelected = { gains -> audioService?.applyFinePreset(gains) },
             onSavePreset = { name, gains ->
                 lifecycleScope.launch {
                     eqPresetPreferences.savePreset(name, gains)
@@ -631,6 +759,20 @@ class MainActivity : ComponentActivity() {
                 lifecycleScope.launch {
                     eqPresetPreferences.deletePreset(name)
                 }
+            },
+            parametricPresets = parametricPresets,
+            onSaveParametricPreset = { name, preamp ->
+                // The bank is read from the service at save time, not from the screen.
+                audioService?.let { service ->
+                    val bands = service.parametricBandsSnapshot()
+                    lifecycleScope.launch { parametricPresetPreferences.savePreset(name, preamp, bands) }
+                }
+            },
+            onLoadParametricPreset = { preset ->
+                audioService?.applyParametricPreset(preset.bands, preset.preampDb)
+            },
+            onDeleteParametricPreset = { name ->
+                lifecycleScope.launch { parametricPresetPreferences.deletePreset(name) }
             },
             // Analog Bass callbacks
             onAnalogBassEnabledChanged = { enabled ->
@@ -712,6 +854,20 @@ class MainActivity : ComponentActivity() {
                 lifecycleScope.launch { themePreferences.setUiStyle(style) }
                 onAppearanceChanged(origin, currentAppearance.copy(uiStyle = style))
             },
+            hapticsEnabled = themeSettings.haptics,
+            onHapticsChanged = { on -> lifecycleScope.launch { themePreferences.setHaptics(on) } },
+            lowPowerEnabled = themeSettings.lowPower,
+            onLowPowerChanged = { on -> lifecycleScope.launch { themePreferences.setLowPower(on) } },
+            devicesUi = audioService?.let { service ->
+                com.jadoo.amp.ui.DevicesUi(
+                    profiles = deviceProfiles,
+                    currentKey = currentDeviceKey,
+                    onUseHere = service::copyDeviceProfileToCurrent,
+                    onForget = service::forgetDevice
+                )
+            },
+            openScreenRequest = pendingOpenScreen,
+            onOpenScreenHandled = { pendingOpenScreen = null },
             onSeedColorChanged = { origin, color ->
                 lifecycleScope.launch { themePreferences.setSeedColor(color.toArgb()) }
                 onAppearanceChanged(origin, currentAppearance.copy(seedColor = color.toArgb()))
@@ -769,14 +925,14 @@ class MainActivity : ComponentActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Permissions Required",
+                        text = stringResource(R.string.shr_perm_title),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.titleLarge
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "JadOO DSP requires notifications permission to keep the DSP engine running.",
+                        text = stringResource(R.string.shr_perm_body),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -794,9 +950,21 @@ class MainActivity : ComponentActivity() {
         return notifGranted
     }
 
+    /**
+     * Asked once. Some ROMs (vivo, and others) have their own "allow background
+     * activity" switch that never adds the app to Android's exemption list, so
+     * isIgnoringBatteryOptimizations stays false even after the user allowed
+     * it there. Asking on every launch then nagged forever; one answer, either
+     * way, is enough.
+     */
     private fun shouldRequestBatteryOptimizationExemption(): Boolean {
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        return !powerManager.isIgnoringBatteryOptimizations(packageName)
+        if (powerManager.isIgnoringBatteryOptimizations(packageName)) return false
+        return !getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_BATTERY_ASKED, false)
+    }
+
+    private fun markBatteryPromptAnswered() {
+        getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_BATTERY_ASKED, true).apply()
     }
 
     /**
@@ -837,6 +1005,15 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleExternalEqIntent(intent)
         handleIncomingBackupIntent(intent)
+        handleOpenScreenIntent(intent)
+    }
+
+    /** Widget taps and launcher shortcuts: open a screen, or toggle power. */
+    private fun handleOpenScreenIntent(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_OPEN_SCREEN -> pendingOpenScreen = intent.getStringExtra(EXTRA_SCREEN)
+            ACTION_SHORTCUT_POWER -> pendingPowerToggle = true
+        }
     }
 
     /**
@@ -921,6 +1098,17 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             // Best-effort — worst case the window stays at its current mode.
         }
+    }
+
+    companion object {
+        const val ACTION_OPEN_SCREEN = "com.jadoo.amp.action.OPEN_SCREEN"
+        const val ACTION_SHORTCUT_POWER = "com.jadoo.amp.action.SHORTCUT_POWER"
+        const val EXTRA_SCREEN = "screen"
+        const val SCREEN_PEQ = "peq"
+        const val SCREEN_DEVICES = "devices"
+        const val SCREEN_CHAIN = "chain"
+        private const val UI_PREFS = "jadoo_ui"
+        private const val KEY_BATTERY_ASKED = "battery_prompt_answered"
     }
 
     override fun onDestroy() {

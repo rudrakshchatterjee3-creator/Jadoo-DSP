@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geq_mode_standard">Standard · 15</string>
+    <string name="geq_mode_advanced">Avancé · 27</string>
+    <string name="geq_sub_standard">15 bandes, environ 2/3 d’octave chacune</string>
+    <string name="geq_sub_advanced">27 bandes, 1/3 d’octave à partir de 125 Hz</string>
+    <string name="geq_graph_hint">Balayez latéralement pour dessiner la courbe. Glissez vers le haut ou le bas pour déplacer une bande. Touchez deux fois une bande pour la remettre à 0 dB.</string>
+    <string name="geq_advanced_note">Le mode avancé fait tourner tout le pré-EQ sur 27 bandes : l’EQ paramétrique et AutoEQ jouent donc aussi plus finement. Sous 125 Hz, le moteur travaille par pas d’environ 21 à 23 Hz, ce qui laisse la place pour cinq bandes. Le mode standard garde sa propre courbe pour quand vous y revenez.</string>
+    <string name="geq_unavailable">Le moteur audio de ce téléphone refuse 27 bandes. Votre courbe avancée est jouée regroupée sur les 15 bandes standard.</string>
+    <string name="geq_off_note">L’égaliseur graphique est désactivé. Modifier une bande le réactive.</string>
+    <string name="geq_presets">Préréglages</string>
+    <string name="geq_reset_title">Aplatir la courbe ?</string>
+    <string name="geq_reset_text">Toutes les bandes reviennent à 0 dB. Vous pouvez annuler.</string>
+    <string name="geq_flattened">Courbe aplatie</string>
+    <string name="geq_step_down">Baisser %1$s de 0,5 dB</string>
+    <string name="geq_step_up">Monter %1$s de 0,5 dB</string>
+    <string name="geq_pick_band">Choisissez une bande</string>
+    <string name="geq_preview_edit">Modifier</string>
+    <string name="geq_preview_cd">Courbe de l’égaliseur graphique, %1$d bandes. Ouvre l’éditeur.</string>
+</resources>

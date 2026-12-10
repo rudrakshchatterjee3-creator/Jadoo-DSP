@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget colours. -->
+<resources>
+    <color name="widget_surface">#FFFFF8EF</color>
+    <color name="widget_on_surface">#FF1F1B13</color>
+    <color name="widget_on_surface_variant">#FF4E4639</color>
+    <color name="widget_chip">#FFF0E6D6</color>
+    <color name="widget_accent">#FF8A5A00</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+</resources>

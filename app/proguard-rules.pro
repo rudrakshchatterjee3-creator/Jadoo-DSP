@@ -14,3 +14,4 @@
 -keep class android.media.audiofx.Visualizer$** { *; }
 
 # Add any custom ProGuard rules here.
+

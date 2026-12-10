@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press launcher shortcuts. MainActivity.handleOpenScreenIntent handles the actions. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="power"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_power"
+        android:shortcutShortLabel="@string/shortcut_power_short"
+        android:shortcutLongLabel="@string/shortcut_power_long">
+        <intent
+            android:action="com.jadoo.amp.action.SHORTCUT_POWER"
+            android:targetPackage="com.jadoo.amp"
+            android:targetClass="com.jadoo.amp.MainActivity">
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="peq"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_eq"
+        android:shortcutShortLabel="@string/shortcut_peq_short"
+        android:shortcutLongLabel="@string/shortcut_peq_short">
+        <intent
+            android:action="com.jadoo.amp.action.OPEN_SCREEN"
+            android:targetPackage="com.jadoo.amp"
+            android:targetClass="com.jadoo.amp.MainActivity">
+            <extra android:name="screen" android:value="peq" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="devices"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_devices"
+        android:shortcutShortLabel="@string/shortcut_devices_short"
+        android:shortcutLongLabel="@string/shortcut_devices_short">
+        <intent
+            android:action="com.jadoo.amp.action.OPEN_SCREEN"
+            android:targetPackage="com.jadoo.amp"
+            android:targetClass="com.jadoo.amp.MainActivity">
+            <extra android:name="screen" android:value="devices" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="chain"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_chain"
+        android:shortcutShortLabel="@string/shortcut_chain_short"
+        android:shortcutLongLabel="@string/shortcut_chain_short">
+        <intent
+            android:action="com.jadoo.amp.action.OPEN_SCREEN"
+            android:targetPackage="com.jadoo.amp"
+            android:targetClass="com.jadoo.amp.MainActivity">
+            <extra android:name="screen" android:value="chain" />
+        </intent>
+    </shortcut>
+</shortcuts>

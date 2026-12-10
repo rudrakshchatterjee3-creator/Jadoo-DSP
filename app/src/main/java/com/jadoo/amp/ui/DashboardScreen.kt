@@ -1,6 +1,16 @@
 ﻿package com.jadoo.amp.ui
 
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import java.util.Locale
+
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.jadoo.amp.R
 
 import android.graphics.Rect
 import android.os.Build
@@ -14,6 +24,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Devices
+import com.jadoo.amp.ui.haptics.LocalJadooHaptics
+import com.jadoo.amp.ui.haptics.rememberValueHaptics
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.jadoo.amp.audio.Taste
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -52,12 +74,15 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SurroundSound
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
@@ -117,6 +142,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -148,6 +174,7 @@ import com.jadoo.amp.audio.EqBands
 import com.jadoo.amp.audio.SurroundMode
 import com.jadoo.amp.settings.SavedEqPreset
 import com.jadoo.amp.ui.components.AppearanceSection
+import com.jadoo.amp.ui.components.LanguageSection
 import com.jadoo.amp.ui.components.Entrance
 import com.jadoo.amp.ui.components.FeatureGroup
 import com.jadoo.amp.ui.components.FeatureRow
@@ -191,84 +218,108 @@ private val Presets = mapOf(
     "Soulful Mids" to floatArrayOf(-1f, -0.5f, 0f, 0.5f, 1.5f, 2f, 1.2f, -0.8f, 3f, 3.5f, 3f, 2f, 1f, 0.5f, 0f)
 )
 
+// Preset names double as persisted keys, so only their display is translated.
+private val PresetLabelRes = mapOf(
+    "Acoustic" to R.string.dash_preset_acoustic,
+    "Bass" to R.string.dash_preset_bass,
+    "Beats" to R.string.dash_preset_beats,
+    "Classic" to R.string.dash_preset_classic,
+    "Clear" to R.string.dash_preset_clear,
+    "Soulful Mids" to R.string.dash_preset_soulful_mids
+)
+
+@Composable
+private fun presetLabel(name: String): String =
+    PresetLabelRes[name]?.let { stringResource(it) } ?: name
+
+/** Display text for the output-device labels the service reports (the labels themselves stay English keys). */
+@Composable
+private fun outputDeviceName(label: String): String = when (label) {
+    "Phone Speaker" -> stringResource(R.string.dash_device_phone_speaker)
+    "Wired Headphones" -> stringResource(R.string.dash_device_wired_headphones)
+    else -> label
+}
+
+@Composable
+private fun SurroundMode.labelText(): String = stringResource(
+    when (this) {
+        SurroundMode.Off -> R.string.dash_off
+        SurroundMode.Traditional -> R.string.dash_mode_surround_traditional
+        SurroundMode.Front -> R.string.dash_mode_surround_front
+        SurroundMode.Wide -> R.string.dash_mode_surround_wide
+    }
+)
+
+@Composable
+private fun SurroundMode.taglineText(): String = stringResource(
+    when (this) {
+        SurroundMode.Off -> R.string.dash_tagline_off
+        SurroundMode.Traditional -> R.string.dash_tagline_traditional
+        SurroundMode.Front -> R.string.dash_tagline_front
+        SurroundMode.Wide -> R.string.dash_tagline_wide
+    }
+)
+
+@Composable
+private fun HdrMode.labelText(): String = stringResource(
+    when (this) {
+        HdrMode.Pure -> R.string.dash_mode_hdr_pure
+        HdrMode.Restoration -> R.string.dash_mode_hdr_restoration
+    }
+)
+
+@Composable
+private fun DbfbMode.labelText(): String = stringResource(
+    when (this) {
+        DbfbMode.Off -> R.string.dash_off
+        DbfbMode.Normal -> R.string.dash_mode_dbfb_normal
+        DbfbMode.High -> R.string.dash_mode_dbfb_high
+    }
+)
+
+@Composable
+private fun com.jadoo.amp.audio.SbcStyle.labelText(): String = stringResource(
+    when (this) {
+        com.jadoo.amp.audio.SbcStyle.Classic -> R.string.dash_mode_sbc_classic
+        com.jadoo.amp.audio.SbcStyle.New -> R.string.dash_mode_sbc_new
+    }
+)
+
+@Composable
+private fun com.jadoo.amp.audio.DeviceType.labelText(): String = stringResource(
+    when (this) {
+        com.jadoo.amp.audio.DeviceType.General -> R.string.dash_dt_general
+        com.jadoo.amp.audio.DeviceType.Iem -> R.string.dash_dt_iem
+        com.jadoo.amp.audio.DeviceType.OnEar -> R.string.dash_dt_on_ear
+        com.jadoo.amp.audio.DeviceType.OverEar -> R.string.dash_dt_over_ear
+        com.jadoo.amp.audio.DeviceType.CompactSpeaker -> R.string.dash_dt_compact_speaker
+        com.jadoo.amp.audio.DeviceType.HomeSpeaker -> R.string.dash_dt_home_speaker
+        com.jadoo.amp.audio.DeviceType.PhoneSpeaker -> R.string.dash_dt_phone_speaker
+    }
+)
+
 // The seed swatches moved to ui/theme/Color.kt as SeedSwatches, so the brand
 // gold leads the list and the set is shared with the Appearance section.
 
 private sealed class HelpContent(
-    val title: String,
-    val body: String
+    @StringRes val titleRes: Int,
+    @StringRes val bodyRes: Int
 ) {
-    data object HiResUpscaler : HelpContent(
-        title = "Hi-Res Upscaler",
-        body = "Lifts the top octaves for more air and sparkle: +2.5 dB from 5 kHz, rising to +5.5 dB above 14.5 kHz.\n\nIt brightens what's there - it can't bring back detail a compressed file has already lost."
-    )
-
-    data object Dbfb : HelpContent(
-        title = "JadOO DBFB",
-        body = "Adds level-aware sub-bass weight.\n\n• **Normal** - rounded, subtle lift\n• **High** - deeper and more assertive"
-    )
-
-    data object HdrDynamics : HelpContent(
-        title = "HDR Dynamics Restorer",
-        body = "Restores punch to loudness-war audio.\n\n• **Pure** - near-transparent\n• **Restoration** - widens quiet-to-loud range, adds a touch of air"
-    )
-
-    data object AnalogBass : HelpContent(
-        title = "Analog Bass",
-        body = "Vintage hardware-style bass coloring, built from bass compression and EQ.\n\n• **Drive** - compresses the bass harder, for a denser low end\n• **Warmth** - adds bass level\n• **Drift** - softens how the compression eases in\n• **Pultec EQ** - shapes the low end"
-    )
-
-    data object SpatialSurround : HelpContent(
-        title = "JadOO Surround+",
-        body = "Widens the sound through EQ shaping alone - vocals stay centered.\n\n• **Traditional** - natural width\n• **Front Stage** - pushes vocals forward\n• **Ultra Wide** - the most spacious"
-    )
-
-    data object DumpPermission : HelpContent(
-        title = "DUMP permission",
-        body = "Optional - helps detect the active audio session.\n\nGrant via:\n\n**adb shell pm grant com.jadoo.amp android.permission.DUMP**"
-    )
-
-    data object TubeWarmth : HelpContent(
-        title = "Tube Warmth",
-        body = "Valve-amp tonal character - gentle low-end bloom and a soft high-end roll-off. Good for thin or clinical-sounding tracks."
-    )
-
-    data object MobileBass : HelpContent(
-        title = "JadOO Mobile Bass",
-        body = "Adds fuller bass on your phone's own speaker. Won't go as deep as a real subwoofer, but noticeably fuller than stock.\n\nOnly shown when playing through the speaker."
-    )
-
-    data object HarmonicExciter : HelpContent(
-        title = "Harmonic Exciter",
-        body = "Adds presence and sparkle to the 2-8kHz range. Kept gentle on purpose - push it too far on bright tracks and it can edge toward harsh.\n\nWorks on every output."
-    )
-
-    data object DigitalFilters : HelpContent(
-        title = "Parametric EQ",
-        body = "Up to 16 filters - peaks, shelves and passes - on top of the graphic EQ.\n\nThe engine applies them through the same 15 bands as the graphic EQ, so very narrow filters come out broader than set. The curve on the home screen shows what's really applied."
-    )
-
-    data object SbcEnhancement : HelpContent(
-        title = "SBC Enhancement",
-        body = "Two versions - switch by ear.\n\n• **Classic** - the original: lifts 10-16 kHz to push SBC's bits into the treble. Brighter, more open.\n• **New** - conditions the signal for the encoder, described below. Smoother, fewer artifacts.\n\nNew conditions the signal before it reaches the SBC encoder, so the codec has an easier job.\n\nSBC hands its bits out in proportion to how loud each frequency region is, and it re-decides every 3 milliseconds. The top octave is the most expensive region to encode and the least audible, so it is rolled off - that frees bits for the range you actually hear. The 8-12kHz air is lifted slightly to buy the treble back where bits are cheap.\n\nOn top of that the highs are gently peak-controlled. That steadies SBC's bit allocation, which is what stops cymbals and sibilance breaking up into the swirling, watery sound SBC is known for.\n\nEnable only for **SBC** devices - not LDAC, LHDC, or aptX HD. If your headphones support one of those, switching to it beats anything this feature can do."
-    )
-
-    data object LoudnessContour : HelpContent(
-        title = "Loudness Contour",
-        body = "Bass falls away faster than mids at low volume. This tilts the EQ back to compensate as you turn down, so the balance stays put.\n\n## Reference Level\nHow loud your gear actually gets at full volume - set it by ear against a track you know.\n\n## Amount\nScales the whole correction if full strength feels like too much."
-    )
-
-
-    data object PerAppProfiles : HelpContent(
-        title = "Per-app profiles",
-        body = "Gives each app its own DSP settings, switched automatically when it starts playing - e.g. a speech tilt for podcasts, full curve for music.\n\nStored per app and per output device."
-    )
-
-    data object GainStaging : HelpContent(
-        title = "Precise Gain Staging",
-        body = "Every boost (bass, treble, Loudness, Surround, EQ) needs room above a loud song, or its peaks clip.\n\n## On\nOn wired and speaker, the input is trimmed just enough to keep the mix as loud as with the effects off. Below full volume the phone's own volume already makes that room.\n\nBluetooth always arrives at full level, so there boosts are level-aware instead: whole at normal levels, fading out on a song's hottest moments. Nothing is turned down to make room, and turning a feature on doesn't cost volume.\n\n## Keep full loudness\nWired, DAC and speaker only. Skips the input trim, so turning features on no longer lowers the volume when the phone is at full volume. The boosts then have no room, so loud songs can clip. Bluetooth is not affected.\n\n## Off\nNo protection. Loud songs can clip when several boosts are on.\n\nSafe to leave on. Turn off only to compare against how the app used to sound."
-    )
-
+    data object HiResUpscaler : HelpContent(R.string.dash_name_hires, R.string.dash_help_hires_body)
+    data object HearPrint : HelpContent(R.string.hp_title, R.string.hp_help_body)
+    data object Dbfb : HelpContent(R.string.dash_name_dbfb, R.string.dash_help_dbfb_body)
+    data object HdrDynamics : HelpContent(R.string.dash_name_hdr_restorer, R.string.dash_help_hdr_body)
+    data object AnalogBass : HelpContent(R.string.dash_name_analog_bass, R.string.dash_help_analog_bass_body)
+    data object SpatialSurround : HelpContent(R.string.dash_name_surround, R.string.dash_help_surround_body)
+    data object DumpPermission : HelpContent(R.string.dash_help_dump_title, R.string.dash_help_dump_body)
+    data object TubeWarmth : HelpContent(R.string.dash_name_tube, R.string.dash_help_tube_body)
+    data object MobileBass : HelpContent(R.string.dash_name_mobile_bass, R.string.dash_help_mobile_bass_body)
+    data object HarmonicExciter : HelpContent(R.string.dash_name_exciter, R.string.dash_help_exciter_body)
+    data object DigitalFilters : HelpContent(R.string.dash_name_parametric_eq, R.string.dash_help_peq_body)
+    data object SbcEnhancement : HelpContent(R.string.dash_name_sbc, R.string.dash_help_sbc_body)
+    data object LoudnessContour : HelpContent(R.string.dash_name_loudness, R.string.dash_help_loudness_body)
+    data object PerAppProfiles : HelpContent(R.string.dash_help_per_app_title, R.string.dash_help_per_app_body)
+    data object GainStaging : HelpContent(R.string.dash_help_gs_title, R.string.dash_help_gs_body)
 }
 
 /**
@@ -282,7 +333,7 @@ private sealed class HelpContent(
 private fun BluetoothHeadroomTip(trimDb: Float, onDismiss: () -> Unit) {
     val context = LocalContext.current
     JadooSurface(
-        shape = RoundedCornerShape(28.dp),
+        shape = JadooTheme.shapes.card,
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
     ) {
@@ -290,22 +341,19 @@ private fun BluetoothHeadroomTip(trimDb: Float, onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Bluetooth, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 Spacer(Modifier.width(14.dp))
-                Text("Give Bluetooth more headroom",
+                Text(stringResource(R.string.dash_bt_tip_title),
                      style = MaterialTheme.typography.titleSmall,
                      color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                String.format(Locale.US,
-                    "Your earbuds get full volume all the time, so JadOO lowers its input by %.1f dB " +
-                    "to keep your boosts from clipping. Turn on Disable absolute volume in Developer " +
-                    "options and reconnect: the phone's volume then makes that room instead.", -trimDb),
+                stringResource(R.string.dash_bt_tip_body, -trimDb),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Not now") }
-                TextButton(onClick = { openDeveloperOptions(context) }) { Text("Open settings") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_not_now)) }
+                TextButton(onClick = { openDeveloperOptions(context) }) { Text(stringResource(R.string.dash_open_settings)) }
             }
         }
     }
@@ -318,7 +366,7 @@ private fun openDeveloperOptions(context: android.content.Context) {
                  else android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS
     if (!unlocked) {
         android.widget.Toast.makeText(context,
-            "Tap Build number 7 times to unlock Developer options, then come back",
+            context.getString(R.string.dash_dev_options_toast),
             android.widget.Toast.LENGTH_LONG).show()
     }
     try {
@@ -376,6 +424,9 @@ fun DashboardScreen(
     digitalFilterEnabled: Boolean,
     digitalFilterBandStates: List<com.jadoo.amp.audio.DigitalFilterEngine.BiquadBandState>,
     savedPresets: List<SavedEqPreset>,
+    /** Presets that ship with the app (content channel), unedited: lets an edited one be restored. */
+    defaultEqPresets: List<SavedEqPreset> = emptyList(),
+    hearPrint: HearPrintUi? = null,
     themeSettings: com.jadoo.amp.settings.ThemeSettings,
     dumpPermissionEnabled: Boolean,
     deviceType: com.jadoo.amp.audio.DeviceType,
@@ -415,8 +466,25 @@ fun DashboardScreen(
     onSurroundModeChanged: (SurroundMode) -> Unit,
     onBandLevelChanged: (Int, Float) -> Unit,
     onPresetSelected: (FloatArray) -> Unit,
+    /** The Graphic EQ switch is off and its curve is held by the service. */
+    graphicEqOff: Boolean = false,
+    /** Advanced Graphic EQ (27 bands) is the one playing; see JadooDspService.advancedEq. */
+    advancedEq: Boolean = false,
+    /** This phone refused the 27-band layout; the advanced curve is folded onto 15. */
+    advancedEqUnavailable: Boolean = false,
+    fineBandGains: FloatArray = FloatArray(com.jadoo.amp.audio.FineEqBands.count),
+    onAdvancedEqChanged: (Boolean) -> Unit = {},
+    onFineBandLevelChanged: (Int, Float) -> Unit = { _, _ -> },
+    /** A whole advanced curve (27 gains). */
+    onFinePresetSelected: (FloatArray) -> Unit = {},
+    onGraphicEqEnabledChanged: (Boolean) -> Unit = {},
     onSavePreset: (String, FloatArray) -> Unit,
     onDeletePreset: (String) -> Unit,
+    // Parametric EQ presets; see ParametricEqScreen.
+    parametricPresets: List<com.jadoo.amp.settings.ParametricPreset> = emptyList(),
+    onSaveParametricPreset: (String, Float) -> Unit = { _, _ -> },
+    onLoadParametricPreset: (com.jadoo.amp.settings.ParametricPreset) -> Unit = {},
+    onDeleteParametricPreset: (String) -> Unit = {},
     // Analog Bass callbacks
     onAnalogBassEnabledChanged: (Boolean) -> Unit,
     onAnalogBassDriveChanged: (Float) -> Unit,
@@ -444,6 +512,15 @@ fun DashboardScreen(
     onToneModeChanged: (Offset, String) -> Unit,
     onBackdropChanged: (Offset, String) -> Unit,
     onUiStyleChanged: (Offset, String) -> Unit = { _, _ -> },
+    hapticsEnabled: Boolean = true,
+    onHapticsChanged: (Boolean) -> Unit = {},
+    lowPowerEnabled: Boolean = false,
+    onLowPowerChanged: (Boolean) -> Unit = {},
+    /** Saved output profiles, for the Devices screen; null hides it. */
+    devicesUi: DevicesUi? = null,
+    /** A screen to open from outside (widget, shortcut): "peq", "devices", "chain". */
+    openScreenRequest: String? = null,
+    onOpenScreenHandled: () -> Unit = {},
     onSeedColorChanged: (Offset, Color) -> Unit,
     onDeviceTypeChanged: (com.jadoo.amp.audio.DeviceType) -> Unit,
     onResetDigitalFilterBands: () -> Unit,
@@ -535,21 +612,34 @@ fun DashboardScreen(
     // Derive initial EQ-enabled state from the restored band gains so that after
     // orientation change or process death the toggle correctly reflects what the
     // service is actually applying (instead of always resetting to "off").
-    var graphicEqEnabled by remember { mutableStateOf(bandGains.any { it != 0f }) }
-    var showGraphicEq by remember { mutableStateOf(bandGains.any { it != 0f }) }
+    // The curve that plays: Standard (15) or Advanced (27).
+    val graphicGains = if (advancedEq) fineBandGains else bandGains
+    var graphicEqEnabled by remember(graphicEqOff) { mutableStateOf(!graphicEqOff && graphicGains.any { it != 0f }) }
+    var showGraphicEq by remember(graphicEqOff) { mutableStateOf(!graphicEqOff && graphicGains.any { it != 0f }) }
     // Promote to "enabled" whenever the service reports non-zero gains (rebind,
     // restore, import). Never demote — the user controls the "off" direction
     // via the toggle. FloatArray uses reference equality so this fires on every
     // new array from the service, but the promotion-only guard makes that safe.
-    val hasNonZeroBands = bandGains.any { it != 0f }
+    val hasNonZeroBands = graphicGains.any { it != 0f }
     LaunchedEffect(hasNonZeroBands) {
         if (hasNonZeroBands && !graphicEqEnabled) {
             graphicEqEnabled = true
             showGraphicEq = true
         }
     }
-    var savedBandGainsBeforeDisable by remember { mutableStateOf<FloatArray?>(null) }
     var showLiveChain by remember { mutableStateOf(false) }
+    var showDevices by remember { mutableStateOf(false) }
+    LaunchedEffect(openScreenRequest) {
+        when (openScreenRequest ?: return@LaunchedEffect) {
+            "peq" -> showParametricEq = true
+            "devices" -> if (devicesUi != null) showDevices = true
+            "chain" -> showLiveChain = true
+        }
+        onOpenScreenHandled()
+    }
+    var showHearPrint by remember { mutableStateOf(false) }
+    var showTaste by remember { mutableStateOf(false) }
+    var tasteRetake by remember { mutableStateOf<Int?>(null) }
     var showAutoEq by remember { mutableStateOf(false) }
     var autoEqQuery by remember { mutableStateOf("") }
     // Name of the preset (built-in or custom) the user last selected — now a
@@ -557,14 +647,8 @@ fun DashboardScreen(
     // remember state, so it survives a relaunch instead of resetting to
     // none every cold start. "" (unset) is normalised to null here so the
     // rest of this function can keep using the nullable convention
-    // ExpandedEqDialog already expects.
+    // GraphicEqScreen expects.
     val selectedPresetName = selectedPresetName.ifBlank { null }
-    val statusText = when {
-        isAttached && dspBypassed -> "Bypass · ${activePackageName ?: "Session ${sessionId ?: 0}"} (no effects active)"
-        isAttached -> "DSP active · ${activePackageName ?: "Session ${sessionId ?: 0}"}"
-        masterEnabled -> "Waiting for playback"
-        else -> "Engine off"
-    }
 
     // Read-only summary for the pipeline inspector — the switches stay on
     // the cards below; the inspector only names what is switched on.
@@ -578,18 +662,19 @@ fun DashboardScreen(
         postGainDb = postGainDb,
         autoTrimDb = autoTrimDb,
         activeStages = buildList {
-            if (graphicEqEnabled) add(selectedPresetName?.let { "Graphic EQ ($it)" } ?: "Graphic EQ")
-            if (digitalFilterEnabled) add("Parametric EQ")
-            if (loudnessEnabled) add("Loudness Contour")
-            if (surroundMode != SurroundMode.Off) add("Surround+ ${surroundMode.displayName}")
-            if (tubeWarmthEnabled) add("Tube Warmth")
-            if (dbfbMode != DbfbMode.Off) add("DBFB ${dbfbMode.displayName}")
-            if (analogBassEnabled && surroundMode != SurroundMode.Front) add("Analog Bass")
-            if (hdrDynamicsEnabled) add("HDR ${hdrMode.displayName}")
-            if (hiResUpscalerEnabled) add("Hi-Res Upscaler")
-            if (harmonicExciterEnabled) add("Harmonic Exciter")
-            if (mobileBassEnabled && currentOutputDevice == "Phone Speaker") add("Mobile Bass")
-            if (sbcModeEnabled && currentOutputDevice.startsWith("Bluetooth")) add("SBC Enhancement")
+            if (graphicEqEnabled) add(selectedPresetName?.let { "${stringResource(R.string.dash_name_graphic_eq)} (${presetLabel(it)})" } ?: stringResource(R.string.dash_name_graphic_eq))
+            if (digitalFilterEnabled) add(stringResource(R.string.dash_name_parametric_eq))
+            if (hearPrint != null && hearPrint.enabled && !hearPrint.onSpeaker) add(stringResource(R.string.hp_title))
+            if (loudnessEnabled) add(stringResource(R.string.dash_name_loudness))
+            if (surroundMode != SurroundMode.Off) add("Surround+ ${surroundMode.labelText()}")
+            if (tubeWarmthEnabled) add(stringResource(R.string.dash_name_tube))
+            if (dbfbMode != DbfbMode.Off) add("DBFB ${dbfbMode.labelText()}")
+            if (analogBassEnabled && surroundMode != SurroundMode.Front) add(stringResource(R.string.dash_name_analog_bass))
+            if (hdrDynamicsEnabled) add("HDR ${hdrMode.labelText()}")
+            if (hiResUpscalerEnabled) add(stringResource(R.string.dash_name_hires))
+            if (harmonicExciterEnabled) add(stringResource(R.string.dash_name_exciter))
+            if (mobileBassEnabled && currentOutputDevice == "Phone Speaker") add(stringResource(R.string.dash_name_mobile_bass_short))
+            if (sbcModeEnabled && currentOutputDevice.startsWith("Bluetooth")) add(stringResource(R.string.dash_name_sbc))
         },
         outputLabel = currentOutputDevice,
         sbcModeEnabled = sbcModeEnabled,
@@ -722,6 +807,12 @@ fun DashboardScreen(
             onToneModeChanged = onToneModeChanged,
             onBackdropChanged = onBackdropChanged,
             onUiStyleChanged = onUiStyleChanged,
+            hapticsEnabled = hapticsEnabled,
+            onHapticsChanged = onHapticsChanged,
+            lowPowerEnabled = lowPowerEnabled,
+            onLowPowerChanged = onLowPowerChanged,
+            onOpenDevices = if (devicesUi != null) ({ showDevices = true }) else null,
+            deviceCount = devicesUi?.profiles?.size ?: 0,
             onSeedColorChanged = onSeedColorChanged,
             dumpPermissionEnabled = dumpPermissionEnabled,
             currentOutputDevice = currentOutputDevice,
@@ -769,12 +860,12 @@ fun DashboardScreen(
              modifier = Modifier.weight(1f).padding(start = if (glass) 12.dp else 0.dp))
         StatusChip(
             icon = outputDeviceIcon(currentOutputDevice),
-            text = currentOutputDevice.removePrefix("Bluetooth: ").removePrefix("USB: ")
-                .let { if (perAppProfileActive) "$it · app" else it },
+            text = outputDeviceName(currentOutputDevice.removePrefix("Bluetooth: ").removePrefix("USB: "))
+                .let { if (perAppProfileActive) stringResource(R.string.dash_chip_app_suffix, it) else it },
             onClick = { showLiveChain = true }
         )
         IconButton(onClick = { showSettings = true }) {
-            Icon(Icons.Default.Settings, "Settings")
+            Icon(Icons.Default.Settings, stringResource(R.string.dash_settings))
         }
     }
     Box(Modifier.fillMaxSize().jadooBackdrop()) {
@@ -811,20 +902,23 @@ fun DashboardScreen(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 when {
-                                    !masterEnabled -> "Off"
-                                    dspBypassed || !isAttached -> "Standing by"
-                                    else -> "Processing"
+                                    !masterEnabled -> stringResource(R.string.dash_off)
+                                    dspBypassed || !isAttached -> stringResource(R.string.dash_hero_standby)
+                                    else -> stringResource(R.string.dash_hero_processing)
                                 },
                                 style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 when {
-                                    !masterEnabled -> "Tap power to process ${currentOutputDevice.lowercase().let { if (it == "phone speaker") "the speaker" else currentOutputDevice }}"
-                                    !isAttached -> "Waiting for playback"
-                                    dspBypassed -> "Nothing switched on"
+                                    !masterEnabled ->
+                                        if (currentOutputDevice.equals("Phone Speaker", ignoreCase = true))
+                                            stringResource(R.string.dash_hero_tap_power_speaker)
+                                        else stringResource(R.string.dash_hero_tap_power_device, outputDeviceName(currentOutputDevice))
+                                    !isAttached -> stringResource(R.string.dash_waiting_playback)
+                                    dspBypassed -> stringResource(R.string.dash_nothing_on)
                                     else -> listOfNotNull(activePackageName,
-                                        "${liveChainState.activeStages.size} feature" +
-                                            if (liveChainState.activeStages.size == 1) "" else "s").joinToString(" · ")
+                                        pluralStringResource(R.plurals.dash_features_on,
+                                            liveChainState.activeStages.size, liveChainState.activeStages.size)).joinToString(" · ")
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -837,18 +931,20 @@ fun DashboardScreen(
                         active = masterEnabled && !dspBypassed,
                         modifier = Modifier.fillMaxWidth().height(176.dp).padding(top = 16.dp)
                     )
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    Row(Modifier.fillMaxWidth().clip(JadooTheme.shapes.control)
                             .clickable { showGainControls = !showGainControls }
                             .padding(horizontal = 4.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tonal response", style = MaterialTheme.typography.labelLarge,
+                        Text(stringResource(R.string.dash_tonal_response), style = MaterialTheme.typography.labelLarge,
                              color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         Text(
-                            String.format(Locale.US, "In %+.1f · Out %+.1f dB", preGainDb, postGainDb),
+                            stringResource(R.string.dash_in_out_db,
+                                String.format(Locale.US, "%+.1f", preGainDb), String.format(Locale.US, "%+.1f", postGainDb)),
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Icon(Icons.Default.ExpandMore, if (showGainControls) "Hide gain" else "Show gain",
+                        Icon(Icons.Default.ExpandMore,
+                             if (showGainControls) stringResource(R.string.dash_hide_gain) else stringResource(R.string.dash_show_gain),
                              tint = MaterialTheme.colorScheme.onSurfaceVariant,
                              modifier = Modifier.size(20.dp).graphicsLayer {
                                  rotationZ = if (showGainControls) 180f else 0f
@@ -872,7 +968,7 @@ fun DashboardScreen(
             // ── Signal path ───────────────────────────────────────────────
             Entrance(1) {
                 Column {
-                    GroupHeader("Signal path")
+                    GroupHeader(stringResource(R.string.dash_group_signal_path))
                     LiveChainCard(state = liveChainState, onOpen = { showLiveChain = true })
                 }
             }
@@ -890,7 +986,7 @@ fun DashboardScreen(
             ) {
                 JadooSurface(
                     onClick = { autoEqQuery = connectedModel ?: ""; showAutoEq = true },
-                    shape = RoundedCornerShape(28.dp),
+                    shape = JadooTheme.shapes.card,
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
                 ) {
@@ -899,10 +995,11 @@ fun DashboardScreen(
                         Icon(Icons.Default.Headphones, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Correct ${connectedModel ?: "your headphones"}",
+                            Text(if (connectedModel != null) stringResource(R.string.dash_correct_model, connectedModel)
+                                     else stringResource(R.string.dash_correct_headphones),
                                  style = MaterialTheme.typography.titleSmall,
                                  color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("Find its measured EQ in the AutoEQ database",
+                            Text(stringResource(R.string.dash_correct_hint),
                                  style = MaterialTheme.typography.bodyMedium,
                                  color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                         }
@@ -923,41 +1020,41 @@ fun DashboardScreen(
             // ── Tone ──────────────────────────────────────────────────────
             Entrance(2) {
                 Column {
-                    GroupHeader("Tone", trailing = selectedPresetName?.takeIf { graphicEqEnabled })
+                    GroupHeader(stringResource(R.string.dash_group_tone),
+                        trailing = selectedPresetName?.takeIf { graphicEqEnabled }?.let { presetLabel(it) })
                     FeatureGroup {
                         FeatureRow(
                             icon = Icons.Default.GraphicEq,
                             glyph = FeatureGlyph.GraphicEq,
-                            title = "Graphic EQ",
-                            subtitle = if (graphicEqEnabled) "15 bands · tap the graph to expand" else "15-band equalizer",
+                            title = stringResource(R.string.dash_name_graphic_eq),
+                            subtitle = stringResource(when {
+                                !graphicEqEnabled -> if (advancedEq) R.string.geq_mode_advanced else R.string.geq_mode_standard
+                                advancedEq -> R.string.geq_sub_advanced
+                                else -> R.string.geq_sub_standard
+                            }),
                             checked = graphicEqEnabled,
                             enabled = manualControlsEnabled,
                             fullWidthContent = true,
                             titleContrastTint = true,
                             onCheckedChange = { enabled ->
                                 graphicEqEnabled = enabled
-                                if (enabled) {
-                                    showGraphicEq = true
-                                    savedBandGainsBeforeDisable?.let { onPresetSelected(it) }
-                                } else {
-                                    showGraphicEq = false
-                                    savedBandGainsBeforeDisable = bandGains.copyOf()
-                                    onPresetSelected(FloatArray(EqBands.count))
-                                }
+                                showGraphicEq = enabled
+                                // The service keeps the curve while off, saved
+                                // with the profile, so it survives a restart.
+                                onGraphicEqEnabledChanged(enabled)
                             }
                         ) {
-                            EqGraphWithStickyLabels(bandGains = bandGains, enabled = manualControlsEnabled,
-                                expanded = false, onTap = { showExpandedEq = true },
-                                onBandLevelChanged = onBandLevelChanged,
-                                modifier = Modifier.fillMaxWidth().height(220.dp))
+                            GraphicEqPreview(gains = graphicGains, advanced = advancedEq,
+                                enabled = manualControlsEnabled, onClick = { showExpandedEq = true },
+                                modifier = Modifier.fillMaxWidth())
                         }
                         GroupDivider()
                         FeatureRow(
                             icon = Icons.Default.Tune,
                             glyph = FeatureGlyph.ParametricEq,
-                            title = "Parametric EQ",
+                            title = stringResource(R.string.dash_name_parametric_eq),
                             subtitle = autoEqProfileName.takeIf { it.isNotBlank() }?.let { "AutoEQ · $it" }
-                                ?: "16 filters with Q and filter types",
+                                ?: stringResource(R.string.dash_peq_sub),
                             checked = digitalFilterEnabled,
                             enabled = masterEnabled,
                             onCheckedChange = onDigitalFilterEnabledChanged,
@@ -965,18 +1062,33 @@ fun DashboardScreen(
                         ) {
                             FilledTonalButton(onClick = { showParametricEq = true }, modifier = Modifier.fillMaxWidth(),
                                               colors = jadooTonalButtonColors(), border = jadooTonalButtonBorder()) {
-                                Text("Edit filters")
+                                Text(stringResource(R.string.dash_edit_filters))
                             }
                         }
                         GroupDivider()
                         NavRow(
                             icon = Icons.Default.Headphones,
-                            title = "Headphone correction",
-                            value = autoEqProfileName.ifBlank { "Search 8,000+ measured headphones" },
+                            title = stringResource(R.string.dash_headphone_correction),
+                            value = autoEqProfileName.ifBlank { stringResource(R.string.dash_search_headphones) },
                             accent = autoEqProfileName.isNotBlank() && digitalFilterEnabled,
                             enabled = masterEnabled,
                             onClick = { autoEqQuery = ""; showAutoEq = true }
                         )
+                        if (hearPrint != null) {
+                            GroupDivider()
+                            HearPrintRow(
+                                ui = hearPrint,
+                                masterEnabled = masterEnabled,
+                                onOpenTest = { showHearPrint = true },
+                                onHelp = { helpDialog = HelpContent.HearPrint }
+                            )
+                            GroupDivider()
+                            TasteRow(
+                                ui = hearPrint,
+                                masterEnabled = masterEnabled,
+                                onOpenTaste = { retake -> tasteRetake = retake; showTaste = true }
+                            )
+                        }
                     }
                 }
             }
@@ -985,33 +1097,33 @@ fun DashboardScreen(
             val analogBassBlockedByFront = surroundMode == SurroundMode.Front
             Entrance(3) {
                 Column {
-                    GroupHeader("Character")
+                    GroupHeader(stringResource(R.string.dash_group_character))
                     FeatureGroup {
                         FeatureRow(
                             icon = Icons.Default.Radio,
                             glyph = FeatureGlyph.AnalogBass,
-                            title = "Analog Bass",
+                            title = stringResource(R.string.dash_name_analog_bass),
                             subtitle = when {
-                                analogBassBlockedByFront -> "Not available with Front Stage"
-                                analogBassEnabled -> "Drive, warmth and Pultec low end"
-                                else -> "Vintage hardware bass"
+                                analogBassBlockedByFront -> stringResource(R.string.dash_ab_blocked)
+                                analogBassEnabled -> stringResource(R.string.dash_ab_on)
+                                else -> stringResource(R.string.dash_ab_off)
                             },
                             checked = analogBassEnabled && !analogBassBlockedByFront,
                             enabled = masterEnabled && !analogBassBlockedByFront,
                             onCheckedChange = onAnalogBassEnabledChanged,
                             onHelpClick = { helpDialog = HelpContent.AnalogBass }
                         ) {
-                            LabeledSlider(label = "Drive", value = analogBassDrive,
+                            LabeledSlider(label = stringResource(R.string.dash_drive), value = analogBassDrive,
                                 valueLabel = "${String.format(Locale.US, "%.0f", analogBassDrive * 100)}%",
                                 onValueChange = onAnalogBassDriveChanged, steps = 100)
-                            LabeledSlider(label = "Warmth", value = analogBassWarmth,
+                            LabeledSlider(label = stringResource(R.string.dash_warmth), value = analogBassWarmth,
                                 valueLabel = "${String.format(Locale.US, "%.0f", analogBassWarmth * 100)}%",
                                 onValueChange = onAnalogBassWarmthChanged, steps = 100)
-                            LabeledSlider(label = "Drift", value = analogBassDrift,
+                            LabeledSlider(label = stringResource(R.string.dash_drift), value = analogBassDrift,
                                 valueLabel = "${String.format(Locale.US, "%.0f", analogBassDrift * 100)}%",
                                 onValueChange = onAnalogBassDriftChanged, steps = 100)
                             Text(
-                                if (mobileBassEnabled) "Pultec EQ · inactive while Mobile Bass is on" else "Pultec EQ frequency",
+                                if (mobileBassEnabled) stringResource(R.string.dash_pultec_inactive) else stringResource(R.string.dash_pultec_freq),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (mobileBassEnabled) MaterialTheme.colorScheme.onSurfaceVariant
                                         else MaterialTheme.colorScheme.onSurface
@@ -1036,12 +1148,13 @@ fun DashboardScreen(
                                                border = jadooFilterChipBorder(true, analogBassPultecFreqIndex == idx))
                                 }
                             }
-                            LabeledSlider(label = "Boost", value = analogBassPultecBoost,
+                            LabeledSlider(label = stringResource(R.string.dash_boost), value = analogBassPultecBoost,
                                 valueLabel = "+${String.format(Locale.US, "%.1f", analogBassPultecBoost * 8)} dB",
                                 onValueChange = onAnalogBassPultecBoostChanged, steps = 80)
-                            LabeledSlider(label = "Cut", value = analogBassPultecCut,
+                            LabeledSlider(label = stringResource(R.string.dash_cut), value = analogBassPultecCut,
                                 valueLabel = "-${String.format(Locale.US, "%.1f", analogBassPultecCut * 5)} dB",
-                                onValueChange = onAnalogBassPultecCutChanged, steps = 40)
+                                onValueChange = onAnalogBassPultecCutChanged, steps = 40,
+                                accent = MaterialTheme.colorScheme.tertiary)
                             TextButton(onClick = {
                                 onAnalogBassDriveChanged(0.4f)
                                 onAnalogBassWarmthChanged(0.7f)
@@ -1049,20 +1162,20 @@ fun DashboardScreen(
                                 onAnalogBassPultecBoostChanged(0.5f)
                                 onAnalogBassPultecCutChanged(0.3f)
                                 onAnalogBassPultecFreqIndexChanged(2)
-                            }) { Text("Reset to defaults") }
+                            }) { Text(stringResource(R.string.dash_reset_defaults)) }
                         }
                         GroupDivider()
                         FeatureRow(
                             icon = Icons.Default.Whatshot,
                             glyph = FeatureGlyph.TubeWarmth,
-                            title = "Tube Warmth",
-                            subtitle = if (tubeWarmthEnabled) "Warm bloom, softened highs" else "Valve-amp tone",
+                            title = stringResource(R.string.dash_name_tube),
+                            subtitle = if (tubeWarmthEnabled) stringResource(R.string.dash_tube_on) else stringResource(R.string.dash_tube_off),
                             checked = tubeWarmthEnabled,
                             enabled = masterEnabled,
                             onCheckedChange = onTubeWarmthEnabledChanged,
                             onHelpClick = { helpDialog = HelpContent.TubeWarmth }
                         ) {
-                            LabeledSlider(label = "Intensity", value = tubeWarmthIntensity,
+                            LabeledSlider(label = stringResource(R.string.dash_intensity), value = tubeWarmthIntensity,
                                 valueLabel = "${String.format(Locale.US, "%.0f", tubeWarmthIntensity * 100)}%",
                                 onValueChange = onTubeWarmthIntensityChanged, steps = 100)
                         }
@@ -1070,8 +1183,8 @@ fun DashboardScreen(
                         FeatureRow(
                             icon = Icons.Default.WbSunny,
                             glyph = FeatureGlyph.Dbfb,
-                            title = "JadOO DBFB",
-                            subtitle = if (dbfbMode == DbfbMode.Off) "Level-aware sub-bass" else "Dynamic bass · ${dbfbMode.displayName}",
+                            title = stringResource(R.string.dash_name_dbfb),
+                            subtitle = if (dbfbMode == DbfbMode.Off) stringResource(R.string.dash_dbfb_off) else stringResource(R.string.dash_dbfb_on, dbfbMode.labelText()),
                             checked = dbfbMode != DbfbMode.Off,
                             enabled = masterEnabled,
                             onCheckedChange = { on -> onDbfbModeChanged(if (on) DbfbMode.Normal else DbfbMode.Off) },
@@ -1083,8 +1196,8 @@ fun DashboardScreen(
                         FeatureRow(
                             icon = Icons.Default.HighQuality,
                             glyph = FeatureGlyph.HiRes,
-                            title = "Hi-Res Upscaler",
-                            subtitle = if (hiResUpscalerEnabled) "Air · silk · presence" else "More air and sparkle up top",
+                            title = stringResource(R.string.dash_name_hires),
+                            subtitle = if (hiResUpscalerEnabled) stringResource(R.string.dash_hires_on) else stringResource(R.string.dash_hires_off),
                             checked = hiResUpscalerEnabled,
                             enabled = masterEnabled,
                             onCheckedChange = onHiResUpscalerToggled,
@@ -1094,14 +1207,14 @@ fun DashboardScreen(
                         FeatureRow(
                             icon = Icons.Default.AutoAwesome,
                             glyph = FeatureGlyph.Exciter,
-                            title = "Harmonic Exciter",
-                            subtitle = if (harmonicExciterEnabled) "Adding presence and sparkle" else "Clarity in the 2-8 kHz range",
+                            title = stringResource(R.string.dash_name_exciter),
+                            subtitle = if (harmonicExciterEnabled) stringResource(R.string.dash_exciter_on) else stringResource(R.string.dash_exciter_off),
                             checked = harmonicExciterEnabled,
                             enabled = masterEnabled,
                             onCheckedChange = onHarmonicExciterEnabledChanged,
                             onHelpClick = { helpDialog = HelpContent.HarmonicExciter }
                         ) {
-                            LabeledSlider(label = "Intensity", value = harmonicExciterIntensity,
+                            LabeledSlider(label = stringResource(R.string.dash_intensity), value = harmonicExciterIntensity,
                                 valueLabel = "${String.format(Locale.US, "%.0f", harmonicExciterIntensity * 100)}%",
                                 onValueChange = onHarmonicExciterIntensityChanged, steps = 100)
                         }
@@ -1109,8 +1222,8 @@ fun DashboardScreen(
                         FeatureRow(
                             icon = Icons.Default.Contrast,
                             glyph = FeatureGlyph.Hdr,
-                            title = "HDR Dynamics",
-                            subtitle = if (hdrDynamicsEnabled) "${hdrMode.displayName} · restores punch" else "Opens up brickwalled masters",
+                            title = stringResource(R.string.dash_name_hdr),
+                            subtitle = if (hdrDynamicsEnabled) stringResource(R.string.dash_hdr_on, hdrMode.labelText()) else stringResource(R.string.dash_hdr_off),
                             checked = hdrDynamicsEnabled,
                             enabled = masterEnabled,
                             onCheckedChange = onHdrDynamicsToggled,
@@ -1125,14 +1238,14 @@ fun DashboardScreen(
             // ── Space ─────────────────────────────────────────────────────
             Entrance(4) {
                 Column {
-                    GroupHeader("Space")
+                    GroupHeader(stringResource(R.string.dash_group_space))
                     FeatureGroup {
                         NavRow(
                             icon = Icons.Default.SurroundSound,
                             glyph = FeatureGlyph.Surround,
-                            title = "JadOO Surround+",
+                            title = stringResource(R.string.dash_name_surround),
                             value = if (surroundMode != SurroundMode.Off)
-                                "${surroundMode.displayName} · ${surroundMode.tagline}" else "Off · choose a stage",
+                                "${surroundMode.labelText()} · ${surroundMode.taglineText()}" else stringResource(R.string.dash_surround_off_hint),
                             accent = surroundMode != SurroundMode.Off,
                             enabled = masterEnabled,
                             onClick = { showSurroundPicker = true },
@@ -1145,32 +1258,31 @@ fun DashboardScreen(
             // ── Level ─────────────────────────────────────────────────────
             Entrance(5) {
                 Column {
-                    GroupHeader("Level")
+                    GroupHeader(stringResource(R.string.dash_group_level))
                     FeatureGroup {
                         val belowReference = (loudnessReferencePhon - loudnessCurrentPhon).coerceAtLeast(0f)
                         FeatureRow(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             glyph = FeatureGlyph.Loudness,
-                            title = "Loudness Contour",
+                            title = stringResource(R.string.dash_name_loudness),
                             subtitle = when {
-                                !loudnessEnabled -> "Keeps the balance at low volume"
-                                belowReference < 1f -> "At reference level · no correction"
-                                else -> "${String.format(Locale.US, "%.0f", belowReference)} dB below reference · compensating"
+                                !loudnessEnabled -> stringResource(R.string.dash_loudness_off)
+                                belowReference < 1f -> stringResource(R.string.dash_loudness_at_ref)
+                                else -> stringResource(R.string.dash_loudness_below_ref, belowReference.roundToInt())
                             },
                             checked = loudnessEnabled,
                             enabled = masterEnabled,
                             onCheckedChange = onLoudnessEnabledChanged,
                             onHelpClick = { helpDialog = HelpContent.LoudnessContour }
                         ) {
-                            LabeledSlider(label = "Amount", value = loudnessAmount,
+                            LabeledSlider(label = stringResource(R.string.dash_amount), value = loudnessAmount,
                                 valueLabel = "${String.format(Locale.US, "%.0f", loudnessAmount * 100)}%",
                                 onValueChange = onLoudnessAmountChanged, steps = 100)
-                            LabeledSlider(label = "Reference level",
+                            LabeledSlider(label = stringResource(R.string.dash_reference_level),
                                 value = (loudnessReferencePhon - 60f) / 30f,
                                 valueLabel = "${String.format(Locale.US, "%.0f", loudnessReferencePhon)} dB SPL",
                                 onValueChange = { onLoudnessReferencePhonChanged(60f + it * 30f) }, steps = 30)
-                            Text("Set the reference to how loud your gear is at full volume. Saved per output; " +
-                                 "never boosts above the reference.",
+                            Text(stringResource(R.string.dash_loudness_note),
                                  style = MaterialTheme.typography.bodySmall,
                                  color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1186,19 +1298,19 @@ fun DashboardScreen(
                 exit = shrinkVertically(JadooTheme.motion.standardSize) + fadeOut(JadooTheme.motion.fade)) {
                 Entrance(6) {
                     Column {
-                        GroupHeader(if (onSpeaker) "Phone speaker" else "Bluetooth")
+                        GroupHeader(if (onSpeaker) stringResource(R.string.dash_device_phone_speaker) else "Bluetooth")
                         FeatureGroup {
                             if (onSpeaker) {
                                 FeatureRow(
                                     icon = Icons.Default.Speaker,
-                                    title = "JadOO Mobile Bass",
-                                    subtitle = if (mobileBassEnabled) "Restoring missing low end" else "Fuller bass from the built-in speaker",
+                                    title = stringResource(R.string.dash_name_mobile_bass),
+                                    subtitle = if (mobileBassEnabled) stringResource(R.string.dash_mobile_bass_on) else stringResource(R.string.dash_mobile_bass_off),
                                     checked = mobileBassEnabled,
                                     enabled = masterEnabled,
                                     onCheckedChange = onMobileBassEnabledChanged,
                                     onHelpClick = { helpDialog = HelpContent.MobileBass }
                                 ) {
-                                    LabeledSlider(label = "Amount", value = mobileBassIntensity,
+                                    LabeledSlider(label = stringResource(R.string.dash_amount), value = mobileBassIntensity,
                                         valueLabel = "${String.format(Locale.US, "%.0f", mobileBassIntensity * 100)}%",
                                         onValueChange = onMobileBassIntensityChanged, steps = 100)
                                 }
@@ -1206,8 +1318,8 @@ fun DashboardScreen(
                             if (onBt) {
                                 FeatureRow(
                                     icon = Icons.Default.Bluetooth,
-                                    title = "SBC Enhancement",
-                                    subtitle = if (sbcModeEnabled) "${sbcStyle.displayName} · for the SBC encoder" else "For SBC headphones only",
+                                    title = stringResource(R.string.dash_name_sbc),
+                                    subtitle = if (sbcModeEnabled) stringResource(R.string.dash_sbc_on, sbcStyle.labelText()) else stringResource(R.string.dash_sbc_off),
                                     checked = sbcModeEnabled,
                                     enabled = masterEnabled,
                                     onCheckedChange = onSbcModeEnabledChanged,
@@ -1221,7 +1333,7 @@ fun DashboardScreen(
                                                 onClick = { onSbcStyleChanged(style) },
                                                 shape = SegmentedButtonDefaults.itemShape(i, styles.size),
                                                 colors = jadooSegmentedColors()
-                                            ) { Text(style.displayName) }
+                                            ) { Text(style.labelText()) }
                                         }
                                     }
                                 }
@@ -1236,18 +1348,42 @@ fun DashboardScreen(
     }
 
     if (showExpandedEq) {
-        ExpandedEqDialog(
-            bandGains = bandGains,
-            savedPresets = savedPresets,
-            enabled = manualControlsEnabled,
-            selectedPresetName = selectedPresetName,
-            onPresetNameChanged = onSelectedPresetNameChanged,
-            onDismiss = { showExpandedEq = false },
-            onBandLevelChanged = onBandLevelChanged,
-            onPresetSelected = onPresetSelected,
-            onSavePreset = onSavePreset,
-            onDeletePreset = onDeletePreset
-        )
+        var showSavePreset by remember { mutableStateOf(false) }
+        JadooFullScreen(onDismiss = { showExpandedEq = false }) { close ->
+            GraphicEqScreen(
+                advanced = advancedEq,
+                advancedUnavailable = advancedEqUnavailable,
+                gains = graphicGains,
+                enabled = manualControlsEnabled,
+                graphicEqOff = graphicEqOff,
+                savedPresets = savedPresets,
+                defaultPresets = defaultEqPresets,
+                builtInPresets = Presets,
+                presetLabel = { presetLabel(it) },
+                selectedPresetName = selectedPresetName,
+                onPresetNameChanged = onSelectedPresetNameChanged,
+                onAdvancedChanged = onAdvancedEqChanged,
+                onBandChanged = { i, db -> if (advancedEq) onFineBandLevelChanged(i, db) else onBandLevelChanged(i, db) },
+                onApplyCurve = { curve ->
+                    val c = graphicCurveForMode(curve, advancedEq)
+                    if (advancedEq) onFinePresetSelected(c) else onPresetSelected(c)
+                },
+                onSavePreset = onSavePreset,
+                onDeletePreset = onDeletePreset,
+                onShowSaveDialog = { showSavePreset = true },
+                onNavigateBack = close
+            )
+        }
+        if (showSavePreset) {
+            SavePresetDialog(
+                onDismiss = { showSavePreset = false },
+                onSave = { name ->
+                    showSavePreset = false
+                    onSavePreset(name, graphicGains.copyOf())
+                    onSelectedPresetNameChanged(name)
+                }
+            )
+        }
     }
 
     if (showSurroundPicker) {
@@ -1262,69 +1398,43 @@ fun DashboardScreen(
     }
 
     if (showAutoEq) {
-        Dialog(
-            onDismissRequest = { showAutoEq = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
+        JadooFullScreen(onDismiss = { showAutoEq = false }) { close ->
+            AutoEqScreen(
+                currentOutputDevice = currentOutputDevice,
+                initialQuery = autoEqQuery,
+                onApply = onApplyAutoEq,
+                onNavigateBack = close
             )
-        ) {
-            JadooScreenSurface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                AutoEqScreen(
-                    currentOutputDevice = currentOutputDevice,
-                    initialQuery = autoEqQuery,
-                    onApply = onApplyAutoEq,
-                    onNavigateBack = { showAutoEq = false }
-                )
-            }
+        }
+    }
+
+    if (showHearPrint && hearPrint != null) {
+        JadooFullScreen(onDismiss = { showHearPrint = false }) { close ->
+            HearPrintScreen(ui = hearPrint, onNavigateBack = close,
+                            onOpenTaste = { tasteRetake = null; showTaste = true })
+        }
+    }
+
+    if (showTaste && hearPrint != null) {
+        JadooFullScreen(onDismiss = { showTaste = false }) { close ->
+            TasteScreen(ui = hearPrint, retakeIndex = tasteRetake, onNavigateBack = close)
+        }
+    }
+
+    if (showDevices && devicesUi != null) {
+        JadooFullScreen(onDismiss = { showDevices = false }) { close ->
+            DevicesScreen(ui = devicesUi, onNavigateBack = close)
         }
     }
 
     if (showLiveChain) {
-        Dialog(
-            onDismissRequest = { showLiveChain = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            JadooScreenSurface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                LiveChainScreen(
-                    state = liveChainState,
-                    onNavigateBack = { showLiveChain = false }
-                )
-            }
+        JadooFullScreen(onDismiss = { showLiveChain = false }) { close ->
+            LiveChainScreen(state = liveChainState, onNavigateBack = close)
         }
     }
 
-    // Parametric EQ Dialog
     if (showParametricEq) {
-        Dialog(
-            onDismissRequest = { showParametricEq = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            JadooScreenSurface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
-                color = MaterialTheme.colorScheme.surface
-            ) {
+        JadooFullScreen(onDismiss = { showParametricEq = false }) { close ->
                 ParametricEqScreen(
                     bandStates = digitalFilterBandStates,
                     preampDb = preGainDb,
@@ -1347,9 +1457,13 @@ fun DashboardScreen(
                     onResetAllBands = onResetDigitalFilterBands,
                     autoEqProfileName = autoEqProfileName,
                     onOpenAutoEq = { autoEqQuery = ""; showAutoEq = true },
-                    onNavigateBack = { showParametricEq = false }
+                    onApplyEqText = onApplyAutoEq,
+                    parametricPresets = parametricPresets,
+                    onSaveParametricPreset = onSaveParametricPreset,
+                    onLoadParametricPreset = onLoadParametricPreset,
+                    onDeleteParametricPreset = onDeleteParametricPreset,
+                    onNavigateBack = close
                 )
-            }
         }
     }
 }
@@ -1372,7 +1486,7 @@ private fun HdrModeChips(
             FilterChip(
                 selected = selected,
                 onClick = { onModeSelected(mode) },
-                label = { Text(mode.displayName) },
+                label = { Text(mode.labelText()) },
                 enabled = enabled,
                 shape = jadooChipShape(FilterChipDefaults.shape),
                 colors = jadooFilterChipColors(),
@@ -1399,7 +1513,7 @@ private fun DbfbModeChips(
             FilterChip(
                 selected = selected,
                 onClick = { onModeSelected(mode) },
-                label = { Text(mode.displayName) },
+                label = { Text(mode.labelText()) },
                 enabled = enabled,
                 shape = jadooChipShape(FilterChipDefaults.shape),
                 colors = jadooFilterChipColors(),
@@ -1410,6 +1524,17 @@ private fun DbfbModeChips(
 }
 
 /** Representative icon for each physical device type, see DeviceType. */
+private fun deviceTypePhoto(type: com.jadoo.amp.audio.DeviceType): Int =
+    when (type) {
+        com.jadoo.amp.audio.DeviceType.General -> R.drawable.photo_dt_general
+        com.jadoo.amp.audio.DeviceType.Iem -> R.drawable.photo_dt_iem
+        com.jadoo.amp.audio.DeviceType.OnEar -> R.drawable.photo_dt_onear
+        com.jadoo.amp.audio.DeviceType.OverEar -> R.drawable.photo_dt_overear
+        com.jadoo.amp.audio.DeviceType.CompactSpeaker -> R.drawable.photo_dt_compact
+        com.jadoo.amp.audio.DeviceType.HomeSpeaker -> R.drawable.photo_dt_home
+        com.jadoo.amp.audio.DeviceType.PhoneSpeaker -> R.drawable.photo_dt_phone
+    }
+
 private fun deviceTypeIcon(type: com.jadoo.amp.audio.DeviceType): ImageVector =
     when (type) {
         com.jadoo.amp.audio.DeviceType.General -> Icons.Default.Tune
@@ -1418,6 +1543,7 @@ private fun deviceTypeIcon(type: com.jadoo.amp.audio.DeviceType): ImageVector =
         com.jadoo.amp.audio.DeviceType.OverEar -> Icons.Default.Headphones
         com.jadoo.amp.audio.DeviceType.CompactSpeaker -> Icons.Default.SurroundSound
         com.jadoo.amp.audio.DeviceType.HomeSpeaker -> Icons.Default.Speaker
+        com.jadoo.amp.audio.DeviceType.PhoneSpeaker -> Icons.Default.Smartphone
     }
 
 /**
@@ -1430,7 +1556,7 @@ private fun deviceTypeIcon(type: com.jadoo.amp.audio.DeviceType): ImageVector =
 private fun DeviceTypePicker(
     selected: com.jadoo.amp.audio.DeviceType,
     onSelected: (com.jadoo.amp.audio.DeviceType) -> Unit,
-    enabled: Boolean = true
+    onSpeaker: Boolean
 ) {
     val realTypes = com.jadoo.amp.audio.DeviceType.entries
         .filter { it != com.jadoo.amp.audio.DeviceType.General }
@@ -1440,7 +1566,7 @@ private fun DeviceTypePicker(
             type = com.jadoo.amp.audio.DeviceType.General,
             isSelected = selected == com.jadoo.amp.audio.DeviceType.General,
             onClick = { onSelected(com.jadoo.amp.audio.DeviceType.General) },
-            enabled = enabled,
+            enabled = true,
             modifier = Modifier.fillMaxWidth()
         )
         realTypes.chunked(2).forEach { rowTypes ->
@@ -1453,7 +1579,7 @@ private fun DeviceTypePicker(
                         type = type,
                         isSelected = type == selected,
                         onClick = { onSelected(type) },
-                        enabled = enabled,
+                        enabled = type.allowedOn(onSpeaker),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1488,11 +1614,8 @@ private fun DeviceTypeCard(
         targetValue = if (isSelected && enabled) 2.dp else 1.dp,
         label = "device_type_border_width_${type.name}"
     )
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected && enabled) 1.03f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
-        label = "device_type_scale_${type.name}"
-    )
+    // Selection reads from the border, fill and check mark; the card itself
+    // no longer swells on a bouncy spring.
     val iconColor by animateColorAsState(
         targetValue = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                       else if (isSelected) MaterialTheme.colorScheme.primary
@@ -1503,40 +1626,58 @@ private fun DeviceTypeCard(
     JadooSurface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.scale(scale),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier,
+        shape = JadooTheme.shapes.inner,
         color = containerColor,
         border = BorderStroke(borderWidth, borderColor),
         level = GlassLevel.Nested
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Every card carries a photograph of that kind of driver behind its
+        // label, dimmed to the left so the text stays readable.
+        val photo = true
+        Box(modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+          if (photo) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(deviceTypePhoto(type)),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                alignment = androidx.compose.ui.BiasAlignment(0.6f, 0f),
+                alpha = if (enabled) 1f else 0.35f,
+                modifier = Modifier.matchParentSize().then(Modifier.drawWithContent {
+                    drawContent()
+                    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.82f), Color.Black.copy(alpha = 0.15f))))
+                })
+            )
+          }
+          Box(modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.align(Alignment.BottomStart)) {
                 Icon(
                     imageVector = deviceTypeIcon(type),
                     contentDescription = null,
-                    tint = iconColor,
+                    tint = if (photo && enabled) Color.White else iconColor,
                     modifier = Modifier.size(24.dp)
                 )
                 Text(
-                    text = type.displayName,
+                    text = type.labelText(),
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (photo && enabled) Color.White else MaterialTheme.colorScheme.onSurface
                 )
             }
             AnimatedVisibility(
                 visible = isSelected,
                 modifier = Modifier.align(Alignment.TopEnd),
-                enter = scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn(tween(150)),
-                exit = scaleOut(tween(100)) + fadeOut(tween(100))
+                enter = fadeIn(JadooTheme.motion.fade),
+                exit = fadeOut(JadooTheme.motion.fade)
             ) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Selected",
+                    contentDescription = stringResource(R.string.dash_selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
             }
+          }
         }
     }
 }
@@ -1550,7 +1691,7 @@ private fun GainControlDeck(
     onResetAll: () -> Unit
 ) {
     JadooSurface(
-        shape = RoundedCornerShape(24.dp),
+        shape = JadooTheme.shapes.card,
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 1.dp
     ) {
@@ -1564,7 +1705,7 @@ private fun GainControlDeck(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Input and output gain",
+                    stringResource(R.string.dash_gain_deck_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1573,19 +1714,19 @@ private fun GainControlDeck(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                 ) {
                     Text(
-                        "Reset all",
+                        stringResource(R.string.dash_reset_all),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
             GainSlider(
-                label = "Pre gain",
+                label = stringResource(R.string.dash_pre_gain),
                 value = preGainDb,
                 onValueChange = onPreGainChanged
             )
             GainSlider(
-                label = "Post gain",
+                label = stringResource(R.string.dash_post_gain),
                 value = postGainDb,
                 onValueChange = onPostGainChanged
             )
@@ -1613,12 +1754,15 @@ private fun GainSlider(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        Slider(
+        // 0.1 dB resolution; a click per half dB, a firm one through 0 dB.
+        val haptics = rememberValueHaptics(0.5f, valueRange, floatArrayOf(0f))
+        JadooSlider(
             value = value,
-            // 0.1 dB resolution, without drawing 240 tick marks to get it.
             onValueChange = { onValueChange((it * 10f).roundToInt() / 10f) },
             valueRange = valueRange,
-            colors = jadooSliderColors()
+            origin = 0f,
+            haptics = haptics,
+            label = String.format(Locale.US, "%+.1f dB", value)
         )
     }
 }
@@ -1640,7 +1784,8 @@ private fun LabeledSlider(
     valueLabel: String,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    steps: Int = 100
+    steps: Int = 100,
+    accent: Color = MaterialTheme.colorScheme.primary
 ) {
     Column {
         Row(
@@ -1659,10 +1804,13 @@ private fun LabeledSlider(
             Text(valueLabel, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                  color = MaterialTheme.colorScheme.primary)
         }
-        Slider(
+        // A click for every value the label can show: each snap position,
+        // or every 1 % of the travel when the slider is continuous.
+        val haptics = rememberValueHaptics(
+            (valueRange.endInclusive - valueRange.start) / (if (steps > 0) steps + 1f else 100f), valueRange)
+        JadooSlider(
             value = value,
-            // Snap to the same (steps + 1) positions as before, but draw a
-            // clean continuous track instead of a row of tick dots.
+            // Snap to the same (steps + 1) positions as before.
             onValueChange = { raw ->
                 if (steps <= 0) onValueChange(raw) else {
                     val span = valueRange.endInclusive - valueRange.start
@@ -1671,7 +1819,9 @@ private fun LabeledSlider(
                 }
             },
             valueRange = valueRange,
-            colors = jadooSliderColors()
+            haptics = haptics,
+            accent = accent,
+            label = valueLabel
         )
     }
 }
@@ -1684,787 +1834,6 @@ private fun LabeledSlider(
  * like paper under a light, and the curve reads by its own colour.
  */
 @Composable
-private fun eqPanelColors(): Pair<Color, Color> {
-    val scheme = MaterialTheme.colorScheme
-    return if (scheme.background.luminance() < 0.5f) {
-        scheme.surfaceDim to androidx.compose.ui.graphics.lerp(scheme.surfaceDim, scheme.surface, 0.30f)
-    } else {
-        scheme.surfaceContainerLow to scheme.surfaceContainerLowest
-    }
-}
-
-@Composable
-private fun EqGraphWithStickyLabels(
-    bandGains: FloatArray,
-    enabled: Boolean,
-    expanded: Boolean,
-    onTap: () -> Unit,
-    onBandLevelChanged: (Int, Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val density = LocalDensity.current
-    val labelTextSize = with(density) { if (expanded) 12.sp.toPx() else 10.sp.toPx() }
-    val labelHeight = with(density) { 50.dp.toPx() }
-    // Must match InteractiveEqGraph's own graphPaddingTop exactly — these
-    // ticks are the Y-axis for that graph's gridlines, drawn in a separate
-    // Canvas. A mismatch here doesn't clip anything, it just makes the "+15"
-    // tick and the graph's own 15dB gridline drift apart. Bumped from 14dp
-    // (which happened to almost exactly equal this Box's own 14dp corner
-    // radius, so the topmost "+15" tick sat right where the rounding curves)
-    // to 20dp, clearing it from the corner.
-    val graphPaddingTop = with(density) { 20.dp.toPx() }
-    val dbLabelWidthDp = if (expanded) 46.dp else 40.dp
-    val dbLabelRightInset = with(density) { 8.dp.toPx() }
-    // Same panel tone InteractiveEqGraph uses for its own background — the
-    // sidebar used to be a flat surfaceContainerHigh strip while the graph
-    // next to it was a darker gradient panel, so the two visibly disagreed
-    // right at the seam between them ("detached from the corner roundings").
-    // Matching the tone here, and moving the bezel border to THIS outer Box
-    // instead of the inner scrollable graph, makes the sidebar and the graph
-    // read as one continuous panel instead of two separately-styled pieces.
-    val panelShapeOuter = RoundedCornerShape(14.dp)
-    val sidebarBackground = eqPanelColors().second
-    val bezelColorOuter = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-
-    // Full range: -15 to +15, every 1 dB step
-    val dbSteps = (-15..15).toList()
-
-    Box(
-        modifier = modifier
-            .clip(panelShapeOuter)
-            .border(1.dp, bezelColorOuter, panelShapeOuter)
-    ) {
-        // Scrollable EQ graph
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = dbLabelWidthDp)
-                .horizontalScroll(rememberScrollState())
-        ) {
-            InteractiveEqGraph(
-                bandGains = bandGains,
-                enabled = enabled,
-                expanded = expanded,
-                onTap = onTap,
-                onBandLevelChanged = onBandLevelChanged,
-                modifier = Modifier
-                    .width(if (expanded) 680.dp else 400.dp)
-                    .fillMaxHeight()
-            )
-        }
-
-        // Sticky dB labels overlay on left — drawn in a Canvas so they align exactly
-        Canvas(
-            modifier = Modifier
-                .width(dbLabelWidthDp)
-                .fillMaxHeight()
-                .background(sidebarBackground)
-                .align(Alignment.CenterStart)
-        ) {
-            val w = size.width
-            val plotBottom = size.height - labelHeight
-            val plotHeight = plotBottom - graphPaddingTop
-
-            // Minor grid reference line
-            drawLine(
-                color = gridColor,
-                start = Offset(w, graphPaddingTop),
-                end = Offset(w, plotBottom),
-                strokeWidth = 1f
-            )
-
-            drawIntoCanvas { canvas ->
-                val paint = android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    textSize = labelTextSize
-                    textAlign = android.graphics.Paint.Align.RIGHT
-                }
-
-                dbSteps.forEach { db ->
-                    val y = plotBottom - ((db + 15f) / 30f) * plotHeight
-                    val isZero = db == 0
-                    val isMajor = db % 5 == 0
-
-                    // Color labels: highlight 0dB line
-                    paint.color = when {
-                        isZero -> labelColor.copy(alpha = 0.9f).toArgb()
-                        isMajor -> labelColor.copy(alpha = 0.7f).toArgb()
-                        else -> labelColor.copy(alpha = 0.35f).toArgb()
-                    }
-                    paint.typeface = if (isMajor) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
-
-                    // Only draw text for every 3dB step (but all grid lines)
-                    if (db % 3 == 0) {
-                        val label = when {
-                            db > 0 -> "+${db}"
-                            else -> "$db"
-                        }
-                        canvas.nativeCanvas.drawText(label, w - dbLabelRightInset, y + labelTextSize / 3f, paint)
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-@Composable
-fun InteractiveEqGraph(
-    bandGains: FloatArray,
-    enabled: Boolean,
-    expanded: Boolean,
-    onTap: () -> Unit,
-    onBandLevelChanged: (Int, Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    // Was a flat surfaceContainerHigh fill — the same tone (or near enough)
-    // as the card this graph already sits inside, so the whole panel read as
-    // "a gray rectangle," not an instrument. Real EQ UIs (FabFilter,
-    // iZotope, Apple's own Music EQ editor) always sink the plot into a
-    // visibly RECESSED panel — darker than its surroundings, with a soft
-    // vertical gradient and vignette — so the glowing curve has real
-    // contrast to read against. surfaceDim is M3's own token for exactly
-    // this "receded, inset" role; panelMid lifts it slightly toward the
-    // vertical centre (where 0dB sits) so the panel reads as gently lit
-    // from its own reference line rather than uniformly flat.
-    val (panelBase, panelMid) = eqPanelColors()
-    val vignette = if (MaterialTheme.colorScheme.background.luminance() < 0.5f)
-        Color.Black.copy(alpha = 0.16f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
-    val panelBrush = remember(panelBase, panelMid) {
-        Brush.verticalGradient(listOf(panelBase, panelMid, panelBase))
-    }
-    val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val density = LocalDensity.current
-    // Authoritative, un-animated value per band — the source of truth for
-    // both the dB readout text and the drag math. Kept separate from the
-    // animated draw position below (see animatedY) so a preset/reset change
-    // can ease the CURVE in without the printed number lagging behind it.
-    val localGains = remember {
-        mutableStateListOf<Float>().apply {
-            repeat(EqBands.count) { add(0f) }
-        }
-    }
-    var activeDragIndex by remember { mutableStateOf<Int?>(null) }
-
-    LaunchedEffect(bandGains) {
-        if (activeDragIndex == null) {
-            for (index in 0 until EqBands.count) {
-                localGains[index] = bandGains.getOrNull(index) ?: 0f
-            }
-        }
-    }
-
-    val activeRadius = with(density) { if (expanded) 10.dp.toPx() else 8.dp.toPx() }
-    val normalRadius = with(density) { if (expanded) 6.dp.toPx() else 4.dp.toPx() }
-    val strokeWidthPx = with(density) { if (expanded) 5.dp.toPx() else 4.dp.toPx() }
-    val labelTextSize = with(density) { if (expanded) 12.sp.toPx() else 10.sp.toPx() }
-    val labelHeight = with(density) { 50.dp.toPx() }
-    val graphPaddingTop = with(density) { 20.dp.toPx() }
-    // Horizontal inset so band 0 (25Hz) and the last band (16k) — and their
-    // centre-aligned frequency/dB labels — never sit flush against the plot
-    // edge. Without this, half of "25"/"16k" and their dB numbers drew past
-    // the Canvas bounds outright, and what little survived that was then cut
-    // further by the rounded-corner clip below — the two compounded. Same
-    // technique ParametricEqScreen already uses (inset baked into the
-    // coordinate mapping itself, not bolted onto the label draw calls after
-    // the fact), sized to comfortably fit "-15.0", the widest label drawn.
-    val hInset = with(density) { if (expanded) 22.dp.toPx() else 18.dp.toPx() }
-
-    fun xFor(index: Int, w: Float): Float =
-        hInset + (index / (EqBands.count - 1f)) * (w - 2f * hInset)
-
-    fun indexFor(x: Float, w: Float): Int =
-        (((x - hInset) / (w - 2f * hInset).coerceAtLeast(1f)) * (EqBands.count - 1))
-            .roundToInt().coerceIn(0, EqBands.count - 1)
-
-    // Draw position per band, eased toward localGains — but SNAPPED (no
-    // spring) for whichever band is actively being dragged, so a live touch
-    // still tracks 1:1 exactly as before. Every other band (a preset load,
-    // Reset, or a per-app profile switch moving the whole curve) now eases
-    // in instead of jumping, matching every other stateful control in this
-    // app. animateFloatAsState already re-targets cleanly on interruption
-    // (a second preset tap mid-animation), so no extra bookkeeping is needed.
-    val animatedDb = List(EqBands.count) { index ->
-        animateFloatAsState(
-            targetValue = localGains.getOrElse(index) { 0f },
-            animationSpec = if (activeDragIndex == index) snap() else JadooTheme.motion.standard,
-            label = "eq_band_db_$index"
-        )
-    }
-    // The dragged point's pickup pop — the same "physical moment" token used
-    // for the power toggle and this session's icon-tile pop.
-    val animatedRadius = List(EqBands.count) { index ->
-        animateFloatAsState(
-            targetValue = if (activeDragIndex == index) activeRadius else normalRadius,
-            animationSpec = JadooTheme.motion.expressiveSpec(),
-            label = "eq_band_radius_$index"
-        )
-    }
-    val guideAlpha by animateFloatAsState(
-        targetValue = if (activeDragIndex != null) 1f else 0f,
-        animationSpec = JadooTheme.motion.fastSpec(),
-        label = "eq_guide_alpha"
-    )
-
-    val textMeasurer = rememberTextMeasurer()
-    // Frequency labels never change at runtime — measured once and reused
-    // every frame instead of re-laying-out 15 static strings 60 times a
-    // second. The dB readout DOES change on every drag frame, so it stays on
-    // the raw-Paint path below (a measured TextLayoutResult per frame, per
-    // band, during a drag is the exact shape of per-tick-recompute jank this
-    // codebase already paid for once — see applySingleBand's own history);
-    // `fontFeatureSettings = "tnum"` gets it tabular-figure stability
-    // without that cost.
-    val freqLabelStyle = TextStyle(
-        fontSize = with(density) { labelTextSize.toSp() },
-        color = labelColor.copy(alpha = 0.88f)
-    )
-    val freqLayouts = remember(EqBands.labels, freqLabelStyle) {
-        EqBands.labels.map { label -> textMeasurer.measure(label, freqLabelStyle) }
-    }
-
-    val panelShape = RoundedCornerShape(if (expanded) 16.dp else 14.dp)
-    // No border here — this Canvas is wider than its viewport and scrolls
-    // horizontally inside EqGraphWithStickyLabels's Row, so a border on IT
-    // would draw at the true content edges (mostly off-screen mid-scroll)
-    // instead of at the visible viewport. The bezel lives on the OUTER Box
-    // in EqGraphWithStickyLabels instead, framing the graph and the sticky
-    // dB sidebar as one continuous panel — this Canvas only needs the fill.
-    Canvas(
-        modifier = modifier
-            .clip(panelShape)
-            .background(panelBrush)
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { offset ->
-                    if (!expanded) {
-                        onTap()
-                    } else if (enabled) {
-                        val closestIndex = indexFor(offset.x, size.width.toFloat())
-                        val plotHeight = size.height - labelHeight - graphPaddingTop
-                        val yRatio = 1f - ((offset.y - graphPaddingTop) / plotHeight)
-                        val newDb = (yRatio * 30f - 15f).coerceIn(-15f, 15f)
-                        localGains[closestIndex] = newDb
-                        onBandLevelChanged(closestIndex, newDb)
-                    }
-                })
-            }
-            .pointerInput(enabled && expanded) {
-                if (!enabled || !expanded) return@pointerInput
-                val touchSlop = viewConfiguration.touchSlop
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val startX = down.position.x
-                    val startY = down.position.y
-                    var directionKnown = false
-                    var isVertical = false
-                    var dragIdx: Int? = null
-
-                    // Phase 1: determine drag direction before committing
-                    while (!directionKnown) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: return@awaitEachGesture
-                        if (!change.pressed) return@awaitEachGesture
-                        val dx = kotlin.math.abs(change.position.x - startX)
-                        val dy = kotlin.math.abs(change.position.y - startY)
-                        if (dx > touchSlop || dy > touchSlop) {
-                            isVertical = dy >= dx
-                            directionKnown = true
-                            if (isVertical) {
-                                dragIdx = indexFor(startX, size.width.toFloat())
-                                activeDragIndex = dragIdx
-                            }
-                        }
-                    }
-
-                    if (!isVertical) return@awaitEachGesture  // let parent horizontalScroll handle it
-
-                    // Phase 2: consume and handle vertical band adjustment.
-                    // onBandLevelChanged fires on every move (not just at
-                    // release) so the audio tracks the drag live — it used to
-                    // only fire once in the `finally` block below, which made
-                    // the dot move instantly on screen while the actual sound
-                    // stayed frozen at the old gain until you lifted your
-                    // finger, then jumped all at once — exactly the "laggy,
-                    // takes a few seconds to reflect" feel.
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull() ?: break
-                            if (!change.pressed) break
-                            change.consume()
-                            dragIdx?.let { idx ->
-                                val plotHeight = size.height - labelHeight - graphPaddingTop
-                                val yRatio = 1f - ((change.position.y - graphPaddingTop) / plotHeight)
-                                val newDb = (yRatio * 30f - 15f).coerceIn(-15f, 15f)
-                                localGains[idx] = newDb
-                                onBandLevelChanged(idx, newDb)
-                            }
-                        }
-                    } finally {
-                        activeDragIndex = null
-                    }
-                }
-            }
-    ) {
-        val w = size.width
-        val plotTop = graphPaddingTop
-        val plotBottom = size.height - labelHeight
-        val plotHeight = plotBottom - plotTop
-
-        // A soft vignette centred on the 0dB reference line — corners recede
-        // a little further, centre stays clearest. This plus the panel
-        // gradient/bezel above is what turns a flat fill into something that
-        // reads as a lit instrument panel rather than a plain rectangle.
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, vignette),
-                center = Offset(w / 2f, plotTop + plotHeight / 2f),
-                radius = kotlin.math.hypot(w / 2f, plotHeight / 2f) * 1.15f
-            ),
-            size = Size(w, plotBottom)
-        )
-
-        // 0dB is the reference every other band is judged against — drawn
-        // heavier/brighter than the rest instead of all steps sharing one
-        // flat weight, so the grid itself carries a little hierarchy.
-        for (db in -15..15 step 3) {
-            val y = plotBottom - ((db + 15f) / 30f) * plotHeight
-            val isZero = db == 0
-            drawLine(
-                color = if (isZero) gridColor.copy(alpha = gridColor.alpha * 2.2f) else gridColor,
-                start = Offset(0f, y),
-                end = Offset(w, y),
-                strokeWidth = if (isZero) 1.6f else 1f
-            )
-        }
-
-        for (index in 0 until EqBands.count) {
-            val x = xFor(index, w)
-            drawLine(
-                color = gridColor,
-                start = Offset(x, plotTop),
-                end = Offset(x, plotBottom),
-                strokeWidth = 1f
-            )
-        }
-
-        // Vertical guide at the actively-dragged band, fading in/out with the
-        // grab itself — reinforces which band is being edited while you're
-        // not looking directly at your finger.
-        if (guideAlpha > 0.01f) {
-            val guideIndex = activeDragIndex ?: 0
-            val guideX = xFor(guideIndex, w)
-            drawLine(
-                color = secondaryColor.copy(alpha = 0.35f * guideAlpha),
-                start = Offset(guideX, plotTop),
-                end = Offset(guideX, plotBottom),
-                strokeWidth = 2f
-            )
-        }
-
-        val points = mutableListOf<Offset>()
-        for (index in 0 until EqBands.count) {
-            val x = xFor(index, w)
-            val db = animatedDb[index].value.coerceIn(-15f, 15f)
-            val y = plotBottom - ((db + 15f) / 30f) * plotHeight
-            points.add(Offset(x, y))
-        }
-
-        val path = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (index in 0 until points.size - 1) {
-                val p0 = points[index]
-                val p1 = points[index + 1]
-                val cpX = (p0.x + p1.x) / 2f
-                cubicTo(cpX, p0.y, cpX, p1.y, p1.x, p1.y)
-            }
-        }
-
-        // Tail geometry — how far the curve eases toward the 0dB centre line
-        // out past band 0 / band 14, instead of stopping dead at a hard
-        // vertical wall right at the control dot. Computed here (before the
-        // fill) so the fill's own outer edge can follow the exact same curve
-        // as the stroke drawn further down, rather than the two disagreeing.
-        val midY = plotBottom - 0.5f * plotHeight
-        val leftTailEndY = points.first().y + (midY - points.first().y) * 0.5f
-        val rightTailEndY = points.last().y + (midY - points.last().y) * 0.5f
-
-        // Built as one continuous contour (not addPath(path), which would
-        // insert its own moveTo and break continuity with the tail curves
-        // joining it here) so the fill's edge is exactly the same line the
-        // stroke follows, start to end.
-        val fillPath = Path().apply {
-            moveTo(0f, leftTailEndY)
-            quadraticTo(hInset * 0.4f, leftTailEndY, points.first().x, points.first().y)
-            for (index in 0 until points.size - 1) {
-                val p0 = points[index]
-                val p1 = points[index + 1]
-                val cpX = (p0.x + p1.x) / 2f
-                cubicTo(cpX, p0.y, cpX, p1.y, p1.x, p1.y)
-            }
-            quadraticTo(w - hInset * 0.4f, rightTailEndY, w, rightTailEndY)
-            lineTo(w, plotBottom)
-            lineTo(0f, plotBottom)
-            close()
-        }
-
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(primaryColor.copy(alpha = 0.38f), Color.Transparent),
-                startY = plotTop,
-                endY = plotBottom
-            ),
-            style = Fill
-        )
-
-        // A soft, wide, low-alpha pass behind the crisp stroke — reads as a
-        // little glow/depth rather than a flat single-width line, without
-        // needing a real blur.
-        drawPath(
-            path = path,
-            color = primaryColor.copy(alpha = 0.16f),
-            style = Stroke(width = strokeWidthPx * 3f)
-        )
-        drawPath(
-            path = path,
-            color = primaryColor,
-            style = Stroke(width = strokeWidthPx)
-        )
-
-        // ── Edge tails ───────────────────────────────────────────────────
-        // The curve used to stop dead at band 0 / band 14 with a hard
-        // vertical wall right at the control dot — reading as "the graph
-        // got cut off" rather than "the spectrum continues past what's
-        // shown". This stroke retraces the same tail the fill above already
-        // follows (see leftTailEndY/rightTailEndY), just faded to nothing
-        // out past the last real band instead of staying solid, so the line
-        // itself also trails off rather than just the colour underneath it.
-        val leftTailStroke = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            quadraticTo(hInset * 0.4f, leftTailEndY, 0f, leftTailEndY)
-        }
-        val rightTailStroke = Path().apply {
-            moveTo(points.last().x, points.last().y)
-            quadraticTo(w - hInset * 0.4f, rightTailEndY, w, rightTailEndY)
-        }
-        drawPath(
-            path = leftTailStroke,
-            brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, primaryColor.copy(alpha = 0.6f)),
-                startX = 0f, endX = points.first().x
-            ),
-            style = Stroke(width = strokeWidthPx * 0.7f)
-        )
-        drawPath(
-            path = rightTailStroke,
-            brush = Brush.horizontalGradient(
-                colors = listOf(primaryColor.copy(alpha = 0.6f), Color.Transparent),
-                startX = points.last().x, endX = w
-            ),
-            style = Stroke(width = strokeWidthPx * 0.7f)
-        )
-
-        points.forEachIndexed { index, point ->
-            drawCircle(
-                color = if (activeDragIndex == index) secondaryColor else primaryColor,
-                radius = animatedRadius[index].value,
-                center = point
-            )
-        }
-
-        freqLayouts.forEachIndexed { index, layout ->
-            val x = xFor(index, w)
-            drawText(
-                textLayoutResult = layout,
-                topLeft = Offset(x - layout.size.width / 2f, plotBottom + labelHeight * 0.22f)
-            )
-        }
-
-        drawIntoCanvas { canvas ->
-            val dbPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = labelTextSize * 0.86f
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                // Tabular figures — digits keep a fixed advance width as they
-                // change on every drag frame, so the readout doesn't visibly
-                // jitter left/right the way proportional digits would.
-                fontFeatureSettings = "tnum"
-            }
-            EqBands.labels.forEachIndexed { index, _ ->
-                val x = xFor(index, w)
-                val db = localGains[index].coerceIn(-15f, 15f)
-                dbPaint.color = when {
-                    db > 0.05f -> android.graphics.Color.argb(210, 90, 195, 90)
-                    db < -0.05f -> android.graphics.Color.argb(200, 220, 75, 75)
-                    else -> labelColor.copy(alpha = 0.38f).toArgb()
-                }
-                val dbText = when {
-                    db > 0.05f -> "+${"%.1f".format(db)}"
-                    db < -0.05f -> "${"%.1f".format(db)}"
-                    else -> "0"
-                }
-                canvas.nativeCanvas.drawText(dbText, x, plotBottom + labelHeight * 0.80f, dbPaint)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExpandedEqDialog(
-    bandGains: FloatArray,
-    savedPresets: List<SavedEqPreset>,
-    enabled: Boolean,
-    selectedPresetName: String?,
-    onPresetNameChanged: (String?) -> Unit,
-    onDismiss: () -> Unit,
-    onBandLevelChanged: (Int, Float) -> Unit,
-    onPresetSelected: (FloatArray) -> Unit,
-    onSavePreset: (String, FloatArray) -> Unit,
-    onDeletePreset: (String) -> Unit
-) {
-    var showSaveDialog by remember { mutableStateOf(false) }
-    // Preset being targeted by the context menu (long-press)
-    var contextMenuPreset by remember { mutableStateOf<SavedEqPreset?>(null) }
-    val navigationPadding = WindowInsets.navigationBars.asPaddingValues()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        JadooScreenSurface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = 16.dp,
-                        top = 16.dp,
-                        end = 16.dp,
-                        bottom = 40.dp + navigationPadding.calculateBottomPadding()
-                    ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "15-band EQ",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Save and recall custom curves",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close EQ editor"
-                        )
-                    }
-                }
-
-                EqGraphWithStickyLabels(
-                    bandGains = bandGains,
-                    enabled = enabled,
-                    expanded = true,
-                    onTap = {},
-                    onBandLevelChanged = onBandLevelChanged,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(380.dp)
-                )
-
-                // Derive the actually-matching preset name from the live band gains
-                // instead of trusting the last-clicked name: that name is plain
-                // Compose `remember` state with no backing store, so it resets to
-                // null on process death, on switching output-device profiles (which
-                // loads a different bandGains array), and on app restart — making
-                // the highlighted chip and the "Overwrite" affordance appear to
-                // randomly vanish even though the active curve is still a named
-                // preset. Matching by content is self-healing in all those cases.
-                val matchedPresetName = remember(bandGains, savedPresets) {
-                    Presets.entries.find { it.value.contentEquals(bandGains) }?.key
-                        ?: savedPresets.find { it.gains.contentEquals(bandGains) }?.name
-                }
-                // Overwrite target: the last custom preset the user explicitly clicked,
-                // regardless of whether the current gains still content-match it.
-                // matchedPresetName becomes null the moment any band is moved (no longer
-                // an exact match), which previously caused the overwrite chip to vanish
-                // immediately after the first slider drag — selectedPresetName persists
-                // the intent even as the gains diverge from the saved values.
-                val overwriteTargetPreset = savedPresets.find { it.name == selectedPresetName }
-                val selectedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-
-                if (overwriteTargetPreset != null && !overwriteTargetPreset.gains.contentEquals(bandGains)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AssistChip(
-                            shape = jadooChipShape(AssistChipDefaults.shape),
-                            border = jadooAssistChipBorder(enabled),
-                            onClick = { onSavePreset(overwriteTargetPreset.name, bandGains.copyOf()) },
-                            label = { Text("Overwrite \"${overwriteTargetPreset.name}\"") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Save,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            enabled = enabled,
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = if (LocalUiStyle.current == UiStyle.LiquidGlass)
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                                else MaterialTheme.colorScheme.primaryContainer,
-                                labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                leadingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AssistChip(
-                        onClick = {
-                            onPresetNameChanged(null)
-                            onPresetSelected(FloatArray(EqBands.count))
-                        },
-                        label = { Text("Reset (Flat)") },
-                        enabled = enabled,
-                        shape = jadooChipShape(AssistChipDefaults.shape),
-                        colors = jadooAssistChipColors(),
-                        border = jadooAssistChipBorder(enabled)
-                    )
-                    Presets.forEach { (name, gains) ->
-                        AssistChip(
-                            onClick = {
-                                onPresetNameChanged(name)
-                                onPresetSelected(gains)
-                            },
-                            label = { Text(name) },
-                            enabled = enabled,
-                            shape = jadooChipShape(AssistChipDefaults.shape),
-                            colors = jadooAssistChipColors(),
-                            border = if (name == matchedPresetName) {
-                                selectedBorder
-                            } else {
-                                jadooAssistChipBorder(enabled)
-                            }
-                        )
-                    }
-                    savedPresets.forEach { preset ->
-                        // Box wraps the chip so we can anchor a DropdownMenu to it
-                        Box {
-                            AssistChip(
-                                onClick = {
-                                    onPresetNameChanged(preset.name)
-                                    onPresetSelected(preset.gains)
-                                },
-                                label = { Text(preset.name) },
-                                enabled = enabled,
-                                shape = jadooChipShape(AssistChipDefaults.shape),
-                                colors = jadooAssistChipColors(),
-                                border = if (preset.name == matchedPresetName) {
-                                    selectedBorder
-                                } else {
-                                    jadooAssistChipBorder(enabled)
-                                },
-                                modifier = Modifier.pointerInput(preset.name) {
-                                    detectTapGestures(
-                                        onLongPress = { contextMenuPreset = preset }
-                                    )
-                                }
-                            )
-                            DropdownMenu(
-                                expanded = contextMenuPreset?.name == preset.name,
-                                onDismissRequest = { contextMenuPreset = null },
-                                shape = jadooMenuShape(),
-                                containerColor = jadooMenuContainer(),
-                                border = jadooMenuBorder()
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Overwrite with current EQ") },
-                                    onClick = {
-                                        onSavePreset(preset.name, bandGains.copyOf())
-                                        onPresetNameChanged(preset.name)
-                                        contextMenuPreset = null
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "Delete",
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    },
-                                    onClick = {
-                                        onDeletePreset(preset.name)
-                                        if (matchedPresetName == preset.name) onPresetNameChanged(null)
-                                        contextMenuPreset = null
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    AssistChip(
-                        onClick = { showSaveDialog = true },
-                        label = { Text("Save current") },
-                        shape = jadooChipShape(AssistChipDefaults.shape),
-                        colors = jadooAssistChipColors(),
-                        border = jadooAssistChipBorder(true)
-                    )
-                    AssistChip(
-                        onClick = {
-                            onPresetNameChanged(null)
-                            onPresetSelected(FloatArray(EqBands.count))
-                        },
-                        label = { Text("Reset flat") },
-                        enabled = enabled,
-                        shape = jadooChipShape(AssistChipDefaults.shape),
-                        colors = jadooAssistChipColors(),
-                        border = jadooAssistChipBorder(enabled)
-                    )
-                }
-            }
-        }
-    }
-
-    if (showSaveDialog) {
-        SavePresetDialog(
-            onDismiss = { showSaveDialog = false },
-            onSave = { name ->
-                showSaveDialog = false
-                onSavePreset(name, bandGains.copyOf())
-                onPresetNameChanged(name)
-            }
-        )
-    }
-}
-
-@Composable
 private fun SavePresetDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
@@ -2473,7 +1842,7 @@ private fun SavePresetDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         JadooDialogCard(
-            shape = RoundedCornerShape(28.dp),
+            shape = JadooTheme.shapes.card,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(
@@ -2481,7 +1850,7 @@ private fun SavePresetDialog(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Text(
-                    text = "Save preset",
+                    text = stringResource(R.string.dash_save_preset),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -2489,21 +1858,21 @@ private fun SavePresetDialog(
                     value = presetName,
                     onValueChange = { presetName = it },
                     singleLine = true,
-                    label = { Text("Preset name") }
+                    label = { Text(stringResource(R.string.dash_preset_name)) }
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.dash_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(
                         onClick = { onSave(presetName) },
                         enabled = presetName.isNotBlank()
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.dash_save))
                     }
                 }
             }
@@ -2540,12 +1909,13 @@ private fun UpdatesCard() {
 
     SettingsCard {
         Text(
-            text = "Updates",
+            text = stringResource(R.string.dash_updates),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "Installed version $versionName",
+            text = stringResource(R.string.dash_installed_version,
+                installed?.versionName ?: stringResource(R.string.dash_unknown)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
@@ -2590,6 +1960,12 @@ private fun SettingsScreen(
     onToneModeChanged: (Offset, String) -> Unit,
     onBackdropChanged: (Offset, String) -> Unit,
     onUiStyleChanged: (Offset, String) -> Unit = { _, _ -> },
+    hapticsEnabled: Boolean = true,
+    onHapticsChanged: (Boolean) -> Unit = {},
+    lowPowerEnabled: Boolean = false,
+    onLowPowerChanged: (Boolean) -> Unit = {},
+    onOpenDevices: (() -> Unit)? = null,
+    deviceCount: Int = 0,
     onSeedColorChanged: (Offset, Color) -> Unit,
     dumpPermissionEnabled: Boolean,
     currentOutputDevice: String,
@@ -2624,15 +2000,16 @@ private fun SettingsScreen(
     // scrolls under it. Standard: unchanged, everything in one column.
     val glass = LocalUiStyle.current == UiStyle.LiquidGlass
     val settingsScroll = rememberScrollState()
+    val context = LocalContext.current
     Box(modifier.fillMaxSize().jadooBackdrop()) {
     GlassPinnedLayout(
         modifier = Modifier.fillMaxSize(),
         header = {
             if (glass) GlassTopBar {
                 IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.dash_back))
                 }
-                Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.dash_settings), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     ) { headerTop ->
@@ -2655,24 +2032,24 @@ private fun SettingsScreen(
         if (!glass) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.dash_back))
                 }
             }
-            Text("Settings", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold,
+            Text(stringResource(R.string.dash_settings), style = MaterialTheme.typography.headlineMedium,
                  modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp))
         }
 
         // ── Headphone correction (AutoEQ) ─────────────────────────────────
         Entrance(0) {
             Column {
-                GroupHeader("Headphone correction")
+                GroupHeader(stringResource(R.string.dash_headphone_correction))
                 FeatureGroup {
                     NavRow(
                         icon = Icons.Default.Headphones,
-                        title = if (autoEqProfileName.isBlank()) "Find your headphone" else autoEqProfileName,
+                        title = if (autoEqProfileName.isBlank()) stringResource(R.string.dash_find_headphone) else autoEqProfileName,
                         value = if (autoEqProfileName.isBlank())
-                            "8,000+ measured headphones and IEMs · AutoEQ"
-                        else "Applied to $currentOutputDevice · tap to change",
+                            stringResource(R.string.dash_find_headphone_sub)
+                        else stringResource(R.string.dash_applied_to, outputDeviceName(currentOutputDevice)),
                         accent = autoEqProfileName.isNotBlank(),
                         onClick = onOpenAutoEq
                     )
@@ -2680,12 +2057,11 @@ private fun SettingsScreen(
                         GroupDivider()
                         TextButton(onClick = onRemoveAutoEq,
                                    modifier = Modifier.padding(start = 56.dp, bottom = 4.dp)) {
-                            Text("Remove correction")
+                            Text(stringResource(R.string.dash_remove_correction))
                         }
                     }
                 }
-                Text("Corrections are saved per output device and load into the Parametric EQ, " +
-                     "where you can fine-tune them.",
+                Text(stringResource(R.string.dash_correction_note),
                      style = MaterialTheme.typography.bodySmall,
                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                      modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
@@ -2695,21 +2071,21 @@ private fun SettingsScreen(
         // ── Driver type ───────────────────────────────────────────────────
         Entrance(1) {
             Column {
-                GroupHeader("Driver type")
+                GroupHeader(stringResource(R.string.dash_group_device_type))
                 FeatureGroup {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             text = if (currentOutputDevice == "Phone Speaker")
-                                "Locked to General on the phone speaker. Mobile Bass already scales for it."
+                                stringResource(R.string.dash_driver_speaker_hint)
                             else
-                                "Scales bass and treble features to what your driver can reproduce.",
+                                stringResource(R.string.dash_driver_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         DeviceTypePicker(
                             selected = deviceType,
                             onSelected = onDeviceTypeChanged,
-                            enabled = currentOutputDevice != "Phone Speaker"
+                            onSpeaker = currentOutputDevice == "Phone Speaker"
                         )
                     }
                 }
@@ -2719,17 +2095,17 @@ private fun SettingsScreen(
         // ── Sound ─────────────────────────────────────────────────────────
         Entrance(2) {
             Column {
-                GroupHeader("Sound")
+                GroupHeader(stringResource(R.string.dash_group_sound))
                 FeatureGroup {
                     SettingToggleRow(
-                        title = "Precise gain staging",
+                        title = stringResource(R.string.dash_gs_title),
                         subtitle = when {
-                            preciseGainStaging && autoTrimDb < -0.05f -> String.format(Locale.US,
-                                "Input %.1f dB to keep boosts from clipping", autoTrimDb)
-                            preciseGainStaging -> "Boosts get room so loud songs don't clip"
-                            gainBudgetDb > 0.05f -> String.format(Locale.US,
-                                "Legacy: limiter ceiling %.1f dB, no clip protection", -gainBudgetDb)
-                            else -> "Legacy: the limiter ceiling drops by the full boost"
+                            preciseGainStaging && autoTrimDb < -0.05f ->
+                                stringResource(R.string.dash_gs_on_trim, autoTrimDb)
+                            preciseGainStaging -> stringResource(R.string.dash_gs_on_room)
+                            gainBudgetDb > 0.05f ->
+                                stringResource(R.string.dash_gs_legacy_ceiling, -gainBudgetDb)
+                            else -> stringResource(R.string.dash_gs_legacy)
                         },
                         checked = preciseGainStaging,
                         onCheckedChange = onPreciseGainStagingChanged,
@@ -2738,31 +2114,35 @@ private fun SettingsScreen(
                     if (preciseGainStaging) {
                         GroupDivider(inset = false)
                         SettingToggleRow(
-                            title = "Keep full loudness",
+                            title = stringResource(R.string.dash_keep_loudness),
                             subtitle = if (keepFullLoudness)
-                                "No volume drop at full volume · loud songs may clip"
-                            else "Wired, DAC and speaker · stops the drop at full volume",
+                                stringResource(R.string.dash_keep_loudness_on)
+                            else stringResource(R.string.dash_keep_loudness_off),
                             checked = keepFullLoudness,
                             onCheckedChange = onKeepFullLoudnessChanged,
                             onHelpClick = { onHelpRequested(HelpContent.GainStaging) }
                         )
                     }
                     GroupDivider(inset = false)
-                    if (activeAppPackage == null) {
+                    // System sounds arrive under shared ids such as
+                    // "android.uid.systemui": not an app anyone can pick, so
+                    // the row only offers apps with a real name.
+                    val pickable = activeAppPackage?.takeIf { isUserApp(it, activeAppLabel) }
+                    if (pickable == null) {
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                            Text("Per-app profiles", style = MaterialTheme.typography.bodyLarge,
+                            Text(stringResource(R.string.dash_per_app_title), style = MaterialTheme.typography.bodyLarge,
                                  fontWeight = FontWeight.Medium)
-                            Text("Play something to give that app its own settings.",
+                            Text(stringResource(R.string.dash_per_app_hint),
                                  style = MaterialTheme.typography.bodyMedium,
                                  color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         SettingToggleRow(
-                            title = "Own profile for ${activeAppLabel ?: activeAppPackage}",
-                            subtitle = if (activeAppPackage in perAppProfilePackages)
-                                "Its own settings on every output" else "Uses this output's shared settings",
-                            checked = activeAppPackage in perAppProfilePackages,
-                            onCheckedChange = { onPerAppProfileToggled(activeAppPackage, it) },
+                            title = stringResource(R.string.dash_own_profile_for, activeAppLabel ?: pickable),
+                            subtitle = if (pickable in perAppProfilePackages)
+                                stringResource(R.string.dash_own_profile_on) else stringResource(R.string.dash_own_profile_off),
+                            checked = pickable in perAppProfilePackages,
+                            onCheckedChange = { onPerAppProfileToggled(pickable, it) },
                             onHelpClick = { onHelpRequested(HelpContent.PerAppProfiles) }
                         )
                     }
@@ -2772,8 +2152,8 @@ private fun SettingsScreen(
                         GroupDivider(inset = false)
                         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text(pkg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { onPerAppProfileToggled(pkg, false) }) { Text("Remove") }
+                            Text(appLabel(pkg), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { onPerAppProfileToggled(pkg, false) }) { Text(stringResource(R.string.dash_remove)) }
                         }
                     }
                 }
@@ -2783,7 +2163,7 @@ private fun SettingsScreen(
         // ── Appearance ────────────────────────────────────────────────────
         Entrance(3) {
             Column {
-                GroupHeader("Appearance")
+                GroupHeader(stringResource(R.string.dash_group_appearance))
                 AppearanceSection(
                     settings = themeSettings,
                     onModeChanged = onThemeModeChanged,
@@ -2792,26 +2172,67 @@ private fun SettingsScreen(
                     onUiStyleChanged = onUiStyleChanged,
                     onSeedChanged = onSeedColorChanged
                 )
+                // Optimistic: the switch follows the tap at once; the store catches up.
+                var hapticsOn by remember(hapticsEnabled) { mutableStateOf(hapticsEnabled) }
+                Spacer(Modifier.height(12.dp))
+                FeatureGroup {
+                    SettingToggleRow(
+                        title = stringResource(R.string.dash_haptics),
+                        subtitle = stringResource(if (hapticsOn) R.string.dash_haptics_on else R.string.dash_haptics_off),
+                        checked = hapticsOn,
+                        onCheckedChange = { hapticsOn = it; onHapticsChanged(it) },
+                        icon = Icons.Default.Vibration
+                    )
+                    if (hapticsOn) SystemHapticsNote()
+                }
+                // Low-power mode: on by itself when battery saver or low battery applies.
+                Spacer(Modifier.height(12.dp))
+                var lowPowerOn by remember(lowPowerEnabled) { mutableStateOf(lowPowerEnabled) }
+                FeatureGroup {
+                    SettingToggleRow(
+                        title = stringResource(R.string.dash_low_power),
+                        subtitle = stringResource(if (lowPowerOn) R.string.dash_low_power_on else R.string.dash_low_power_off),
+                        checked = lowPowerOn,
+                        onCheckedChange = { lowPowerOn = it; onLowPowerChanged(it) },
+                        icon = Icons.Default.PowerSettingsNew
+                    )
+                }
+                if (onOpenDevices != null) {
+                    Spacer(Modifier.height(12.dp))
+                    FeatureGroup {
+                        NavRow(
+                            icon = Icons.Default.Devices,
+                            title = stringResource(R.string.dev_title),
+                            value = pluralStringResource(R.plurals.dev_count, deviceCount, deviceCount),
+                            onClick = onOpenDevices
+                        )
+                    }
+                }
             }
+        }
+
+        // ── Language ────────────────────────────────────────────────────────────
+        Entrance(3) {
+            LanguageSection()
         }
 
         // ── Backup ────────────────────────────────────────────────────────
         Entrance(4) {
             Column {
-                GroupHeader("Backup")
+                GroupHeader(stringResource(R.string.dash_group_backup))
                 FeatureGroup {
-                    NavRow(Icons.Default.Save, "Export settings",
-                           "Every setting and preset to one file", onClick = onExportSettings)
+                    NavRow(Icons.Default.Save, stringResource(R.string.dash_export_settings),
+                           stringResource(R.string.dash_export_settings_sub), onClick = onExportSettings)
                     GroupDivider()
-                    NavRow(Icons.Default.Download, "Import settings",
-                           "Restore from a backup file", onClick = onImportSettings)
+                    NavRow(Icons.Default.Download, stringResource(R.string.dash_import_settings),
+                           stringResource(R.string.dash_import_settings_sub), onClick = onImportSettings)
                     savedProfileNames.forEach { name ->
                         GroupDivider(inset = false)
                         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { onLoadProfile(name) }) { Text("Load") }
-                            TextButton(onClick = { onDeleteProfile(name) }) { Text("Delete") }
+                            TextButton(onClick = { onLoadProfile(name) }) { Text(stringResource(R.string.dash_load)) }
+                            TextButton(onClick = { onDeleteProfile(name) }) { Text(stringResource(R.string.dash_delete)) }
                         }
                     }
                 }
@@ -2822,11 +2243,17 @@ private fun SettingsScreen(
         var diagnosticsOpen by remember { mutableStateOf(false) }
         Entrance(5) {
             Column {
-                GroupHeader("Diagnostics")
+                GroupHeader(stringResource(R.string.dash_group_diagnostics))
                 FeatureGroup {
-                    NavRow(Icons.Default.Info, "Send diagnostics",
-                           "Review a report of logs and settings, then share it only if you choose",
+                    NavRow(Icons.Default.Info, stringResource(R.string.dash_send_diagnostics),
+                           stringResource(R.string.dash_send_diagnostics_sub),
                            onClick = { diagnosticsOpen = true })
+                }
+                GroupHeader(stringResource(R.string.dash_group_support))
+                FeatureGroup {
+                    NavRow(Icons.Default.Favorite, stringResource(R.string.dash_donate),
+                           stringResource(R.string.dash_donate_sub),
+                           onClick = { openDonatePage(context) })
                 }
             }
         }
@@ -2838,13 +2265,13 @@ private fun SettingsScreen(
         // ── System ────────────────────────────────────────────────────────
         Entrance(6) {
             Column {
-                GroupHeader("System")
+                GroupHeader(stringResource(R.string.dash_group_system))
                 FeatureGroup {
                     NavRow(
                         icon = Icons.Default.Info,
-                        title = "Live stream data",
-                        value = if (dumpPermissionEnabled) "DUMP granted · full signal path"
-                                else "Optional DUMP grant over adb",
+                        title = stringResource(R.string.dash_live_stream),
+                        value = if (dumpPermissionEnabled) stringResource(R.string.dash_dump_granted)
+                                else stringResource(R.string.dash_dump_optional),
                         accent = dumpPermissionEnabled,
                         onClick = { onHelpRequested(HelpContent.DumpPermission) }
                     )
@@ -2864,27 +2291,26 @@ private fun SettingsScreen(
  * Cancel discards it. Nothing is stored or uploaded by the app itself.
  */
 @Composable
+@SuppressLint("LocalContextGetResourceValueCall") // read once at event time; a language change recreates the activity
 private fun DiagnosticsDialog(build: suspend () -> String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var report by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { report = runCatching { build() }.getOrElse { "Could not build the report: ${it.message}" } }
+    LaunchedEffect(Unit) { report = runCatching { build() }.getOrElse { context.getString(R.string.dash_diag_error, it.message) } }
     JadooAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Send diagnostics") },
+        title = { Text(stringResource(R.string.dash_send_diagnostics)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Device and app version, your current settings, the last crash if there was one, " +
-                        "and JadOO's own recent log. No audio, track names or personal data. " +
-                        "Nothing is sent unless you tap Share.",
+                    stringResource(R.string.dash_diag_text),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Box(Modifier.fillMaxWidth().heightIn(max = 240.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(JadooTheme.shapes.control)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
                     .padding(10.dp)) {
                     if (report == null) {
-                        Text("Collecting…", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dash_collecting), style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text(report!!, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                              fontSize = 10.sp, lineHeight = 13.sp,
@@ -2897,18 +2323,29 @@ private fun DiagnosticsDialog(build: suspend () -> String, onDismiss: () -> Unit
             TextButton(enabled = report != null, onClick = {
                 report?.let { com.jadoo.amp.DiagnosticsReport.share(context, it) }
                 onDismiss()
-            }) { Text("Share") }
+            }) { Text(stringResource(R.string.dash_share)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_cancel)) } }
     )
+}
+
+/** Ko-fi page for the Support row. Opens in the browser; the app sends nothing itself. */
+private const val DONATE_URL = "https://ko-fi.com/rudrakshchatterjee"
+
+private fun openDonatePage(context: Context) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DONATE_URL)))
+    } catch (e: ActivityNotFoundException) {
+        // No browser installed: there is nothing to open, so nothing happens.
+    }
 }
 
 /**
  * A feature's explainer, as a bottom sheet: grab handle, swipe or tap the
  * scrim to dismiss, and a Done button so the way out is never only a
  * gesture. The diagram leads — it is what most people actually read — and
- * plays its mechanism once, then holds still under the text (see
- * HelpIllustrations.kt). Tapping it, or Replay, runs it again.
+ * plays its mechanism once, then holds with a slow, quiet life under the
+ * text (see HelpIllustrations.kt).
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -2930,21 +2367,20 @@ private fun HelpDialog(
         HelpContent.SbcEnhancement  -> { m -> SbcIllustration(m) }
         HelpContent.LoudnessContour -> { m -> LoudnessIllustration(m) }
         HelpContent.PerAppProfiles  -> { m -> PerAppIllustration(m) }
+        HelpContent.HearPrint       -> { m -> HearPrintIllustration(m) }
         // Not DSP features: an ADB instruction and a limiter policy have no
         // mechanism worth drawing.
         HelpContent.GainStaging     -> null
         HelpContent.DumpPermission  -> null
     }
-    // One shared demonstration timeline; bumping replayKey restarts it.
-    val demo = remember { Animatable(0f) }
-    var replayKey by remember { mutableIntStateOf(0) }
-    LaunchedEffect(replayKey) {
-        demo.snapTo(0f)
-        kotlinx.coroutines.delay(280) // let the sheet finish rising first
-        demo.animateTo(1f, tween(DEMO_MS, easing = LinearEasing))
-    }
-    val (summary, rest) = remember(content) {
-        val paragraphs = content.body.split("\n\n", limit = 2)
+    val bodyText = stringResource(content.bodyRes)
+    // The DUMP sheet shows its adb command in a tap-to-copy box instead of
+    // as bold body text, so the command line is lifted out of the body.
+    val command = if (content == HelpContent.DumpPermission) GRANT_DUMP_COMMAND else null
+    val (summary, rest) = remember(bodyText, command) {
+        val body = if (command == null) bodyText
+                   else bodyText.split("\n\n").filterNot { "adb shell" in it }.joinToString("\n\n")
+        val paragraphs = body.split("\n\n", limit = 2)
         paragraphs[0] to paragraphs.getOrNull(1)
     }
 
@@ -2965,41 +2401,24 @@ private fun HelpDialog(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
         ) {
-            if (illustration != null) {
-                Box {
-                    CompositionLocalProvider(LocalDemoProgress provides demo.value) {
-                        illustration(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(184.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable(onClickLabel = "Replay animation") { replayKey++ }
-                        )
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = demo.value >= 1f,
-                        enter = fadeIn(JadooTheme.motion.fade),
-                        exit = fadeOut(JadooTheme.motion.fade),
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                    ) {
-                        JadooSurface(
-                            onClick = { replayKey++ },
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f),
-                            level = GlassLevel.Nested
-                        ) {
-                            Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Replay, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Replay", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
+            if (illustration == null) {
+                // Sheets with no mechanism to draw open on a photograph instead.
+                com.jadoo.amp.ui.components.PhotoBanner(
+                    R.drawable.photo_help_header,
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                    shape = JadooTheme.shapes.card,
+                    scrim = Color.Black.copy(alpha = 0.45f),
+                    alignment = androidx.compose.ui.BiasAlignment(0.3f, 0f)
+                )
                 Spacer(Modifier.height(20.dp))
             }
-            Text(content.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            if (illustration != null) {
+                // Each diagram plays its scene once and then holds with a
+                // quiet life of its own (see HelpIllustrations.kt): no replay.
+                illustration(Modifier.fillMaxWidth().height(232.dp))
+                Spacer(Modifier.height(20.dp))
+            }
+            Text(stringResource(content.titleRes), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = parseInlineBold(summary.trim(), MaterialTheme.colorScheme.onSurface),
@@ -3010,10 +2429,14 @@ private fun HelpDialog(
                 Spacer(Modifier.height(12.dp))
                 HelpBodyText(body = it)
             }
+            command?.let {
+                Spacer(Modifier.height(12.dp))
+                com.jadoo.amp.ui.components.CopyCommandBox(it)
+            }
             Spacer(Modifier.height(24.dp))
             FilledTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp),
                               colors = jadooTonalButtonColors(), border = jadooTonalButtonBorder()) {
-                Text("Done")
+                Text(stringResource(R.string.dash_done))
             }
         }
     }
@@ -3081,7 +2504,7 @@ private fun SurroundModePickerDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         JadooDialogCard(
-            shape = RoundedCornerShape(32.dp),
+            shape = JadooTheme.shapes.sheet,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(
@@ -3097,18 +2520,18 @@ private fun SurroundModePickerDialog(
                 ) {
                     Column {
                         Text(
-                            text = "Surround Mode",
+                            text = stringResource(R.string.dash_surround_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "EQ-based widening, no resampling",
+                            text = stringResource(R.string.dash_surround_subtitle),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.dash_close))
                     }
                 }
                 Column(
@@ -3192,7 +2615,7 @@ private fun SurroundModeCard(
     )
     JadooSurface(
         modifier = modifier.clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = JadooTheme.shapes.inner,
         color = containerColor,
         tonalElevation = elevation,
         level = GlassLevel.Nested
@@ -3212,7 +2635,7 @@ private fun SurroundModeCard(
             } else {
                 Icon(
                     imageVector = Icons.Default.PowerSettingsNew,
-                    contentDescription = "Off",
+                    contentDescription = stringResource(R.string.dash_off),
                     modifier = Modifier
                         .size(40.dp)
                         .scale(iconScale),
@@ -3223,13 +2646,13 @@ private fun SurroundModeCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = mode.displayName,
+                    text = mode.labelText(),
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = titleColor
                 )
                 Text(
-                    text = mode.tagline,
+                    text = mode.taglineText(),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 18.sp
@@ -3247,7 +2670,7 @@ private fun SurroundIllustration(
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
 
-    Canvas(modifier = modifier.clip(RoundedCornerShape(12.dp))) {
+    Canvas(modifier = modifier.clip(JadooTheme.shapes.control)) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
@@ -3327,3 +2750,219 @@ private fun SurroundIllustration(
     }
 }
 
+
+/**
+ * HearPrint's row in Tone: off until a hearing test exists (switching it on
+ * then opens the test). Then the hearing curve, its strength, and the test's
+ * own retake and delete. Taste has its own row below ([TasteRow]).
+ */
+@Composable
+private fun HearPrintRow(
+    ui: HearPrintUi,
+    masterEnabled: Boolean,
+    onOpenTest: () -> Unit,
+    onHelp: () -> Unit
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    val hasProfile = ui.profile?.complete == true
+    FeatureRow(
+        icon = Icons.Default.Hearing,
+        title = stringResource(R.string.hp_title),
+        subtitle = stringResource(when {
+            ui.onSpeaker -> R.string.hp_sub_speaker
+            !hasProfile -> R.string.hp_sub_none
+            ui.enabled -> R.string.hp_sub_on
+            else -> R.string.hp_sub_off
+        }),
+        checked = ui.enabled && hasProfile,
+        enabled = masterEnabled && !ui.onSpeaker,
+        fullWidthContent = true,
+        onHelpClick = onHelp,
+        onCheckedChange = { on -> if (on && !hasProfile) onOpenTest() else ui.onEnabledChange(on) }
+    ) {
+        fun ear(sign: Float) = FloatArray(ui.curve.size) {
+            ui.curve[it] + sign * (ui.earDiff.getOrNull(it) ?: 0f) / 2f
+        }
+        val twoEars = ui.earDiff.any { kotlin.math.abs(it) >= 0.05f }
+        HearPrintChart(ear(1f), Modifier.fillMaxWidth().height(150.dp), other = if (twoEars) ear(-1f) else null)
+        if (twoEars) EarLegend()
+        // A result close to typical hearing changes little; say so, so "I hear
+        // no difference" reads as a good result rather than a broken feature.
+        if (ui.enabled && hasProfile &&
+            ui.curve.all { kotlin.math.abs(it) < com.jadoo.amp.audio.HearPrint.SMALL_RESULT_DB }) {
+            Text(stringResource(R.string.hp_small_result), style = MaterialTheme.typography.bodyMedium,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        var strength by remember(ui.strength) { mutableFloatStateOf(ui.strength) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.hp_strength), style = MaterialTheme.typography.bodyMedium,
+                 modifier = Modifier.width(96.dp))
+            JadooSlider(
+                value = strength,
+                onValueChange = { strength = it },
+                onValueChangeFinished = { ui.onStrengthChange(strength) },
+                haptics = rememberValueHaptics(0.01f, 0f..1f),
+                modifier = Modifier.weight(1f)
+            )
+            Text("${(strength * 100).roundToInt()}%", style = MaterialTheme.typography.bodyMedium,
+                 modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        if (ui.enabled && hasProfile && masterEnabled) {
+            JadooButton(
+                stringResource(R.string.hp_compare),
+                onClick = {},
+                onPressedChange = ui.onCompare,
+                modifier = Modifier.fillMaxWidth(),
+                style = JadooButtonStyle.Outline
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            JadooButton(stringResource(R.string.hp_retake), onClick = onOpenTest, modifier = Modifier.weight(1f),
+                        style = JadooButtonStyle.Tonal)
+            JadooButton(stringResource(R.string.hp_delete), onClick = { confirmDelete = true },
+                        style = JadooButtonStyle.Text, destructive = true)
+        }
+    }
+    if (confirmDelete) {
+        JadooAlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.hp_delete_title)) },
+            text = { Text(stringResource(R.string.hp_delete_body)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; ui.onDelete() }) { Text(stringResource(R.string.hp_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.dash_cancel)) } }
+        )
+    }
+}
+
+/**
+ * Taste's own row, with its own switch: on uses the last chosen taste
+ * profile (or starts a new one when there is none), off sets taste aside
+ * without deleting anything. Open, it lists the profiles, shows the active
+ * one as bars, and offers a new profile or a retune.
+ */
+@Composable
+private fun TasteRow(
+    ui: HearPrintUi,
+    masterEnabled: Boolean,
+    onOpenTaste: (retake: Int?) -> Unit
+) {
+    val lib = ui.tasteLibrary
+    var lastActive by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(lib.active) { if (lib.active >= 0) lastActive = lib.active }
+    var deleteTaste by remember { mutableStateOf<Int?>(null) }
+    var renameTaste by remember { mutableStateOf<Int?>(null) }
+    val on = lib.active >= 0 && lib.items.isNotEmpty()
+    val activeName = lib.items.getOrNull(lib.active)?.name?.ifBlank { null }
+        ?: stringResource(R.string.tp_default_name, lib.active + 1)
+    FeatureRow(
+        icon = Icons.Default.AutoAwesome,
+        title = stringResource(R.string.tp_title),
+        subtitle = when {
+            ui.onSpeaker -> stringResource(R.string.hp_sub_speaker)
+            lib.items.isEmpty() -> stringResource(R.string.tr_sub_empty)
+            on -> stringResource(R.string.tr_sub_on, activeName)
+            else -> stringResource(R.string.tr_sub_off)
+        },
+        checked = on,
+        enabled = masterEnabled && !ui.onSpeaker,
+        fullWidthContent = true,
+        onCheckedChange = { want ->
+            when {
+                !want -> ui.onSelectTaste(-1)
+                lib.items.isEmpty() -> onOpenTaste(null)
+                else -> ui.onSelectTaste(lastActive.coerceIn(0, lib.items.lastIndex))
+            }
+        }
+    ) {
+        TasteProfileList(
+            library = lib,
+            onSelect = ui.onSelectTaste,
+            onRetake = { i -> onOpenTaste(i) },
+            onRename = { i -> renameTaste = i },
+            onDelete = { i -> deleteTaste = i }
+        )
+        ui.taste?.let { TasteSummary(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (lib.items.size < Taste.MAX_PROFILES) {
+                JadooButton(stringResource(R.string.tr_new), onClick = { onOpenTaste(null) },
+                            modifier = Modifier.weight(1f), style = JadooButtonStyle.Tonal, icon = Icons.Default.Add)
+            }
+            JadooButton(stringResource(R.string.tr_retune_ai), onClick = { onOpenTaste(lib.active.takeIf { it >= 0 }) },
+                        modifier = Modifier.weight(1f), style = JadooButtonStyle.Outline, icon = Icons.Default.AutoAwesome)
+        }
+    }
+    deleteTaste?.let { i ->
+        val name = lib.items.getOrNull(i)?.name?.ifBlank { null } ?: stringResource(R.string.tp_default_name, i + 1)
+        JadooAlertDialog(
+            onDismissRequest = { deleteTaste = null },
+            title = { Text(stringResource(R.string.tp_delete_title, name)) },
+            text = { Text(stringResource(R.string.tp_delete_body)) },
+            confirmButton = { TextButton(onClick = { deleteTaste = null; ui.onDeleteTaste(i) }) { Text(stringResource(R.string.tp_menu_delete)) } },
+            dismissButton = { TextButton(onClick = { deleteTaste = null }) { Text(stringResource(R.string.dash_cancel)) } }
+        )
+    }
+    renameTaste?.let { i ->
+        var text by remember(i) { mutableStateOf(lib.items.getOrNull(i)?.name ?: "") }
+        JadooAlertDialog(
+            onDismissRequest = { renameTaste = null },
+            title = { Text(stringResource(R.string.tp_rename_title)) },
+            text = {
+                OutlinedTextField(value = text, onValueChange = { if (it.length <= Taste.MAX_NAME) text = it },
+                                  label = { Text(stringResource(R.string.tp_name_label)) }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(enabled = text.isNotBlank(), onClick = { renameTaste = null; ui.onRenameTaste(i, text) }) {
+                    Text(stringResource(R.string.tp_save_name))
+                }
+            },
+            dismissButton = { TextButton(onClick = { renameTaste = null }) { Text(stringResource(R.string.dash_cancel)) } }
+        )
+    }
+}
+
+/** False for shared system ids ("android.uid.systemui", "android") and anything without an app name. */
+private fun isUserApp(pkg: String, label: String?): Boolean =
+    label != null && !com.jadoo.amp.session.isSystemAudioId(pkg) && ':' !in pkg
+
+/** An app's name for display; the package only when the app cannot be looked up. */
+@Composable
+private fun appLabel(pkg: String): String {
+    val pm = androidx.compose.ui.platform.LocalContext.current.packageManager
+    return remember(pkg) {
+        try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+    }
+}
+
+/**
+ * Shown under the Haptics switch when the phone's own touch vibration is off:
+ * Android then drops every touch haptic, JadOO's included (seen on a vivo
+ * phone as "ignored_for_settings"). Re-checked whenever the app comes back.
+ */
+@Composable
+private fun SystemHapticsNote() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun systemOff() = try {
+        android.provider.Settings.System.getInt(context.contentResolver,
+            android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0
+    } catch (_: Exception) { false }
+    var off by remember { mutableStateOf(systemOff()) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) off = systemOff()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    if (!off) return
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 12.dp)) {
+        Text(stringResource(R.string.dash_haptics_blocked), style = MaterialTheme.typography.bodySmall,
+             color = MaterialTheme.colorScheme.tertiary)
+        TextButton(onClick = {
+            try {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        }) { Text(stringResource(R.string.dash_haptics_open_settings)) }
+    }
+}

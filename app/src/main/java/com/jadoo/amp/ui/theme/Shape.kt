@@ -28,23 +28,31 @@ data class JadooShapes(
     val card: RoundedCornerShape = RoundedCornerShape(24.dp),
     /** Dialogs, sheets, full-width overlays. */
     val sheet: RoundedCornerShape = RoundedCornerShape(32.dp),
+    /**
+     * What stock M3 puts on its extraSmall token: dropdown menus, outlined
+     * text fields, tooltips, snackbars. Rectangles, never pills.
+     */
+    val rectangle: RoundedCornerShape = RoundedCornerShape(8.dp),
 )
 
 /**
  * Liquid Glass radii: the same six roles, rounder, with chips as full
- * capsules. Only used while the Liquid Glass style is on.
+ * capsules. Only used while the Liquid Glass style is on. [rectangle] stays
+ * a real radius: stock menus and text fields read the extraSmall token, and a
+ * capsule there made every dropdown and paste box a pill.
  */
 fun glassShapes(): JadooShapes = JadooShapes(
     chip = RoundedCornerShape(50),
     control = RoundedCornerShape(16.dp),
     inner = RoundedCornerShape(20.dp),
     card = RoundedCornerShape(28.dp),
-    sheet = RoundedCornerShape(36.dp)
+    sheet = RoundedCornerShape(36.dp),
+    rectangle = RoundedCornerShape(16.dp)
 )
 
 /** The M3 [Shapes] mapping, so stock components pick these up for free. */
 fun JadooShapes.toMaterialShapes(): Shapes = Shapes(
-    extraSmall = chip,
+    extraSmall = rectangle,
     small = control,
     medium = inner,
     large = card,

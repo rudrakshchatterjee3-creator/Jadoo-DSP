@@ -74,4 +74,41 @@ class AutoEqTest {
         assertNull(AutoEq.parseParametricEq("Preamp: -3.0 dB"))
         assertNull(AutoEq.parseParametricEq("<html>404</html>"))
     }
+
+    // ── Bundled profiles (OPPO Enco Air 5 Pro) ──────────────────────────
+
+    private fun encoAir5Pro(): AutoEq.Entry =
+        AutoEq.withBundled(emptyList()).single { it.name.startsWith("OPPO Enco Air 5 Pro") }
+
+    @Test
+    fun bundledEncoAir5ProParsesToItsTenFilters() {
+        val profile = AutoEq.bundledProfile(encoAir5Pro())!!
+        assertEquals(-4.2f, profile.preampDb, 1e-4f)
+        assertEquals(10, profile.bands.size)
+        assertTrue(profile.bands.all { it.enabled })
+        val gains = floatArrayOf(-0.7f, 3.9f, 2.7f, -1.7f, -3.1f, 4.2f, -1.4f, 2.1f, -2.5f, -0.6f)
+        val qs = floatArrayOf(0.70f, 1.38f, 1.64f, 1.35f, 1.00f, 0.70f, 2.01f, 2.84f, 4.94f, 2.86f)
+        profile.bands.forEachIndexed { i, band ->
+            assertEquals("gain of filter ${i + 1}", gains[i], band.gainDb, 1e-4f)
+            assertEquals("Q of filter ${i + 1}", qs[i], band.q, 1e-4f)
+        }
+    }
+
+    @Test
+    fun searchFindsTheBundledEncoAir5Pro() {
+        val upstream = listOf(AutoEq.Entry("Sennheiser HD 650", "oratory1990", null, "oratory1990/over-ear/Sennheiser%20HD%20650"))
+        val hits = AutoEq.search(AutoEq.withBundled(upstream), "enco air 5")
+        assertEquals(listOf(encoAir5Pro()), hits)
+    }
+
+    @Test
+    fun bundledEntryIsListedWithAnEmptyUpstreamIndex() {
+        assertTrue(AutoEq.withBundled(emptyList()).any { it.source == "JadOO" })
+    }
+
+    @Test
+    fun upstreamEntriesAreNotBundled() {
+        val upstream = AutoEq.Entry("Sennheiser HD 650", "oratory1990", null, "oratory1990/over-ear/Sennheiser%20HD%20650")
+        assertNull(AutoEq.bundledProfile(upstream))
+    }
 }
