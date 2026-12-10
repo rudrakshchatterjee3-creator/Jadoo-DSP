@@ -21,6 +21,22 @@ class GlassTest {
     }
 
     @Test
+    fun powerSaveMakesEveryTierFlatOpaque() {
+        for (r in GlassRendering.values()) {
+            val low = glassUnderPowerSave(r, powerSave = true)
+            assertEquals(GlassRendering.Opaque, low)
+            assertEquals(false, low.drawsEffects())
+            assertEquals(false, low.samplesBackdrop())
+        }
+    }
+
+    @Test
+    fun powerSaveOffLeavesGlassAlone() {
+        for (r in GlassRendering.values())
+            assertEquals(r, glassUnderPowerSave(r, powerSave = false))
+    }
+
+    @Test
     fun defaultStyleIsStandard() {
         assertEquals("Standard", ThemeSettings().uiStyle)
         assertEquals(UiStyle.Standard, ThemeSpec().style)

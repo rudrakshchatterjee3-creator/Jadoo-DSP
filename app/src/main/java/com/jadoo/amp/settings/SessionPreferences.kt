@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.sessionDataStore by preferencesDataStore(name = "session_state")
+internal val Context.sessionDataStore by preferencesDataStore(name = "session_state")
 
 data class SessionState(
     val masterEnabled: Boolean = false,
@@ -95,7 +95,13 @@ data class SessionState(
     // The Graphic EQ curve while its switch is off ("" = switch on), as
     // comma-separated dB. Persisted so turning the EQ back on after a restart
     // brings the curve back instead of a flat line.
-    val graphicEqStash: String = ""
+    val graphicEqStash: String = "",
+    // Advanced Graphic EQ (27 bands, FineEqBands). Only one of the two
+    // graphic EQs plays; each keeps its own curve. Curves as comma-separated
+    // dB, "" = flat; the stash is the advanced curve while the switch is off.
+    val advancedEq: Boolean = false,
+    val fineBandGains: String = "",
+    val fineEqStash: String = ""
 )
 
 /**
@@ -153,6 +159,9 @@ class SessionPreferences(private val context: Context) {
         const val TASTE_PROFILE = "taste_profile"
         const val BT_AUTOEQ_PREAMP_CHECKED = "bt_autoeq_preamp_checked"
         const val GRAPHIC_EQ_STASH = "graphic_eq_stash"
+        const val ADVANCED_EQ = "advanced_eq"
+        const val FINE_BAND_GAINS = "fine_band_gains"
+        const val FINE_EQ_STASH = "fine_eq_stash"
     }
 
     // Legacy (pre-per-device) un-suffixed keys, kept only as a one-time
@@ -201,6 +210,10 @@ class SessionPreferences(private val context: Context) {
         val tasteProfile          = stringPreferencesKey(KeyNames.TASTE_PROFILE)
         val btAutoEqPreampChecked = booleanPreferencesKey(KeyNames.BT_AUTOEQ_PREAMP_CHECKED)
         val graphicEqStash        = stringPreferencesKey(KeyNames.GRAPHIC_EQ_STASH)
+        // Never written (newer than per-device profiles); present for load().
+        val advancedEq            = booleanPreferencesKey(KeyNames.ADVANCED_EQ)
+        val fineBandGains         = stringPreferencesKey(KeyNames.FINE_BAND_GAINS)
+        val fineEqStash           = stringPreferencesKey(KeyNames.FINE_EQ_STASH)
     }
 
     private val savedProfileNamesKey = stringPreferencesKey("saved_profile_names")
@@ -264,6 +277,9 @@ class SessionPreferences(private val context: Context) {
             p[stringKey(KeyNames.TASTE_PROFILE, deviceKey)] = state.tasteProfile
             p[boolKey(KeyNames.BT_AUTOEQ_PREAMP_CHECKED, deviceKey)] = true
             p[stringKey(KeyNames.GRAPHIC_EQ_STASH, deviceKey)] = state.graphicEqStash
+            p[boolKey(KeyNames.ADVANCED_EQ, deviceKey)] = state.advancedEq
+            p[stringKey(KeyNames.FINE_BAND_GAINS, deviceKey)] = state.fineBandGains
+            p[stringKey(KeyNames.FINE_EQ_STASH, deviceKey)] = state.fineEqStash
         }
     }
 
@@ -344,7 +360,10 @@ class SessionPreferences(private val context: Context) {
             hearPrintProfile = string(KeyNames.HEARPRINT_PROFILE, LegacyKeys.hearPrintProfile, ""),
             tasteProfile = string(KeyNames.TASTE_PROFILE, LegacyKeys.tasteProfile, ""),
             btAutoEqPreampChecked = bool(KeyNames.BT_AUTOEQ_PREAMP_CHECKED, LegacyKeys.btAutoEqPreampChecked, false),
-            graphicEqStash = string(KeyNames.GRAPHIC_EQ_STASH, LegacyKeys.graphicEqStash, "")
+            graphicEqStash = string(KeyNames.GRAPHIC_EQ_STASH, LegacyKeys.graphicEqStash, ""),
+            advancedEq = bool(KeyNames.ADVANCED_EQ, LegacyKeys.advancedEq, false),
+            fineBandGains = string(KeyNames.FINE_BAND_GAINS, LegacyKeys.fineBandGains, ""),
+            fineEqStash = string(KeyNames.FINE_EQ_STASH, LegacyKeys.fineEqStash, "")
         )
     }
 
@@ -384,6 +403,97 @@ class SessionPreferences(private val context: Context) {
         }
     }
 
+    // ── Output device profiles ────────────────────────────────────────────
+
+    private val PROFILE_BASES = listOf(
+            KeyNames.MASTER_ENABLED,
+            KeyNames.PRE_GAIN,
+            KeyNames.POST_GAIN,
+            KeyNames.HI_RES_ENABLED,
+            KeyNames.DBFB_MODE,
+            KeyNames.HDR_ENABLED,
+            KeyNames.HDR_MODE,
+            KeyNames.SURROUND_MODE,
+            KeyNames.BAND_GAINS,
+            KeyNames.ANALOG_BASS_ENABLED,
+            KeyNames.ANALOG_BASS_DRIVE,
+            KeyNames.ANALOG_BASS_WARMTH,
+            KeyNames.ANALOG_BASS_DRIFT,
+            KeyNames.ANALOG_BASS_PULTEC_BOOST,
+            KeyNames.ANALOG_BASS_PULTEC_CUT,
+            KeyNames.ANALOG_BASS_PULTEC_FREQ_IDX,
+            KeyNames.TUBE_WARMTH_ENABLED,
+            KeyNames.TUBE_WARMTH_INTENSITY,
+            KeyNames.MOBILE_BASS_ENABLED,
+            KeyNames.MOBILE_BASS_INTENSITY,
+            KeyNames.HARMONIC_EXCITER_ENABLED,
+            KeyNames.HARMONIC_EXCITER_INTENSITY,
+            KeyNames.PEQ_ENABLED,
+            KeyNames.PEQ_BANDS,
+            KeyNames.SBC_MODE_ENABLED,
+            KeyNames.SBC_STYLE,
+            KeyNames.DEVICE_TYPE,
+            KeyNames.DEVICE_QUALITY_TIER,
+            KeyNames.LOUDNESS_ENABLED,
+            KeyNames.LOUDNESS_AMOUNT,
+            KeyNames.LOUDNESS_REFERENCE_PHON,
+            KeyNames.PRECISE_GAIN_STAGING,
+            KeyNames.KEEP_FULL_LOUDNESS,
+            KeyNames.SELECTED_PRESET_NAME,
+            KeyNames.AUTOEQ_PROFILE_NAME,
+            KeyNames.HEARPRINT_ENABLED,
+            KeyNames.HEARPRINT_STRENGTH,
+            KeyNames.HEARPRINT_PROFILE,
+            KeyNames.TASTE_PROFILE,
+            KeyNames.BT_AUTOEQ_PREAMP_CHECKED,
+            KeyNames.GRAPHIC_EQ_STASH,
+            KeyNames.ADVANCED_EQ,
+            KeyNames.FINE_BAND_GAINS,
+            KeyNames.FINE_EQ_STASH
+    )
+
+    private fun deviceLabelKey(deviceKey: String) = stringPreferencesKey("device_label_$deviceKey")
+
+    /** Remembers the human name an output was last seen with, for the Devices screen. */
+    suspend fun setDeviceLabel(deviceKey: String, label: String) {
+        context.sessionDataStore.edit { it[deviceLabelKey(deviceKey)] = label }
+    }
+
+    /**
+     * Every output device that has a saved profile: (key, last seen label).
+     * Per-app (`device@package`) and custom (`custom_…`) profiles are not
+     * outputs and are left out.
+     */
+    val deviceProfiles: Flow<List<Pair<String, String>>> = context.sessionDataStore.data.map { p ->
+        val prefix = "${KeyNames.MASTER_ENABLED}_"
+        p.asMap().keys.map { it.name }
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix) }
+            .filter { it.isNotBlank() && '@' !in it && !it.startsWith("custom_") }
+            .distinct()
+            .map { key -> key to (p[deviceLabelKey(key)] ?: fallbackDeviceLabel(key)) }
+            .sortedBy { it.second.lowercase() }
+    }
+
+    /**
+     * Deletes everything saved for [deviceKey]: its profile, its per-app
+     * profiles and its label. The next time it connects it starts fresh.
+     */
+    suspend fun forgetDevice(deviceKey: String) {
+        context.sessionDataStore.edit { p ->
+            // Exact names only: a suffix match could also hit another device
+            // whose own key happens to end in this one.
+            val exact = PROFILE_BASES.flatMap { base ->
+                listOf("${base}_$deviceKey")
+            }.toSet() + "device_label_$deviceKey"
+            val doomed = p.asMap().keys.filter { k ->
+                val n = k.name
+                n in exact || PROFILE_BASES.any { base -> n.startsWith("${base}_$deviceKey@") }
+            }
+            doomed.forEach { p.remove(it) }
+        }
+    }
+
     // ── Custom (imported) profile management ──────────────────────────────
 
     val customProfileNames: Flow<List<String>> = context.sessionDataStore.data.map { p ->
@@ -419,4 +529,15 @@ class SessionPreferences(private val context: Context) {
             p[savedProfileNamesKey] = names.filter { it.isNotBlank() }.joinToString("|")
         }
     }
+}
+
+/** A readable name for a device key saved before labels were stored. */
+fun fallbackDeviceLabel(key: String): String = when {
+    key == "speaker" -> "Phone Speaker"
+    key == "wired" -> "Wired Headphones"
+    key == "bt" -> "Bluetooth"
+    key == "usb" -> "USB Audio"
+    key.startsWith("bt_") -> "Bluetooth: " + key.removePrefix("bt_").replace('_', ' ')
+    key.startsWith("usb_") -> "USB: " + key.removePrefix("usb_").replace('_', ' ')
+    else -> key
 }

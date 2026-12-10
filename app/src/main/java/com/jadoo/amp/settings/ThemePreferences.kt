@@ -15,7 +15,7 @@ import com.jadoo.amp.ui.theme.uiStyleFromKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.themeDataStore by preferencesDataStore(name = "theme_preferences")
+internal val Context.themeDataStore by preferencesDataStore(name = "theme_preferences")
 
 /**
  * Persisted appearance settings.
@@ -36,7 +36,14 @@ data class ThemeSettings(
      */
     val backdrop: String = "",
     /** "Standard" | "LiquidGlass". Absent → Standard, the unchanged default. */
-    val uiStyle: String = "Standard"
+    val uiStyle: String = "Standard",
+    /** In-app haptic feedback on sliders, steppers, toggles and buttons. */
+    val haptics: Boolean = true,
+    /**
+     * Low-power mode switched on by hand: no motion, no glass blur, 60 Hz. It also
+     * turns itself on at low battery whatever this says. Absent → false.
+     */
+    val lowPower: Boolean = false
 )
 
 /**
@@ -81,6 +88,8 @@ class ThemePreferences(private val context: Context) {
         val seedColor = intPreferencesKey("seed_color")
         val backdrop = stringPreferencesKey("backdrop")
         val uiStyle = stringPreferencesKey("ui_style")
+        val haptics = booleanPreferencesKey("haptics")
+        val lowPower = booleanPreferencesKey("low_power_auto")
     }
 
     /**
@@ -151,7 +160,9 @@ class ThemePreferences(private val context: Context) {
             amoled = p[Keys.amoled] ?: false,
             seedColor = p[Keys.seedColor] ?: legacySeed ?: 0xFFE1A730.toInt(),
             backdrop = p[Keys.backdrop] ?: "",
-            uiStyle = p[Keys.uiStyle] ?: "Standard"
+            uiStyle = p[Keys.uiStyle] ?: "Standard",
+            haptics = p[Keys.haptics] ?: true,
+            lowPower = p[Keys.lowPower] ?: false
         )
     }
 
@@ -169,6 +180,14 @@ class ThemePreferences(private val context: Context) {
 
     suspend fun setUiStyle(style: String) {
         context.themeDataStore.edit { it[Keys.uiStyle] = style }
+    }
+
+    suspend fun setHaptics(enabled: Boolean) {
+        context.themeDataStore.edit { it[Keys.haptics] = enabled }
+    }
+
+    suspend fun setLowPower(enabled: Boolean) {
+        context.themeDataStore.edit { it[Keys.lowPower] = enabled }
     }
 
     suspend fun setSeedColor(color: Int) {

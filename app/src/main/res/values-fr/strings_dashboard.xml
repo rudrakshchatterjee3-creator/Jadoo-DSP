@@ -49,8 +49,6 @@
     <string name="dash_not_now">Plus tard</string>
     <string name="dash_open_settings">Ouvrir les paramètres</string>
     <string name="dash_dev_options_toast">Appuyer 7 fois sur «&#160;Numéro de build&#160;» (ou «&#160;Numéro de version&#160;») pour débloquer les options pour les développeurs, puis revenir</string>
-    <string name="dash_geq_sub_on">15 bandes · appuyer sur le graphique pour agrandir</string>
-    <string name="dash_geq_sub_off">Égaliseur à 15 bandes</string>
     <string name="dash_peq_sub">16 filtres avec Q et types de filtre</string>
     <string name="dash_edit_filters">Modifier les filtres</string>
     <string name="dash_search_headphones">Parmi plus de 8 000 casques mesurés</string>
@@ -103,12 +101,8 @@
     <string name="dash_dt_over_ear">Casque circum-auriculaire</string>
     <string name="dash_dt_compact_speaker">Enceinte compacte</string>
     <string name="dash_dt_home_speaker">Enceinte de salon</string>
-    <string name="dash_eq_title">EQ à 15 bandes</string>
-    <string name="dash_eq_subtitle">Enregistrer et rappeler des courbes personnalisées</string>
-    <string name="dash_eq_close">Fermer l’éditeur EQ</string>
     <string name="dash_overwrite_named">Écraser « %1$s »</string>
     <string name="dash_eq_reset_flat_paren">Réinitialiser (plat)</string>
-    <string name="dash_eq_reset_flat">Remettre à plat</string>
     <string name="dash_eq_overwrite_current">Écraser avec l’EQ actuel</string>
     <string name="dash_eq_save_current">Enregistrer l’EQ actuel</string>
     <string name="dash_preset_acoustic">Acoustique</string>
@@ -148,6 +142,9 @@
     <string name="dash_import_settings_sub">Restaurer à partir d’un fichier de sauvegarde</string>
     <string name="dash_send_diagnostics">Envoyer les diagnostics</string>
     <string name="dash_send_diagnostics_sub">Consulter un rapport de journaux et de paramètres, puis le partager si besoin</string>
+    <string name="dash_group_support">Soutien</string>
+    <string name="dash_donate">Faire un don</string>
+    <string name="dash_donate_sub">Soutenir le développement sur Ko-fi. Ouvre le navigateur.</string>
     <string name="dash_diag_text">Version de l’appareil et de l’appli, paramètres actuels, dernier plantage le cas échéant et journal récent de JadOO. Aucun contenu audio, titre de morceau ni donnée personnelle. Rien n’est envoyé tant que l’on n’appuie pas sur « Partager ».</string>
     <string name="dash_diag_error">Impossible de créer le rapport : %1$s</string>
     <string name="dash_collecting">Collecte en cours…</string>
@@ -159,71 +156,20 @@
     <string name="dash_help_dump_title">Autorisation DUMP</string>
     <string name="dash_help_per_app_title">Profils par appli</string>
     <string name="dash_help_gs_title">Gain staging précis</string>
-    <string name="dash_help_hires_body">Plus d’air et d’éclat en haut, sans toucher à l’égaliseur.
-
-Au-dessus de 5 kHz, la remontée arrive par paliers : environ +2,5 dB au début, jusqu’à +5,5 dB au-dessus de 14,5 kHz. Elle rend plus brillant ce qui est déjà là. Elle ne peut pas récupérer les détails qu’un fichier compressé a déjà perdus.</string>
-    <string name="dash_help_dbfb_body">Donne plus de poids et de punch aux basses sous environ 260 Hz.
-
-• **Normal** – une légère remontée
-• **High** – plus profond et plus affirmé</string>
-    <string name="dash_help_hdr_body">Rend un peu d’espace à la musique très compressée.
-
-• **Pure** – presque transparent. Le limiteur n’intervient que sur les crêtes.
-• **Restoration** – abaisse encore les passages les plus faibles, pour que le calme et le fort soient plus écartés.</string>
-    <string name="dash_help_analog_bass_body">Des basses à la couleur des vieux appareils : compression dans le grave, plus une correction façon Pultec. Cela copie le son de ces appareils, pas leur circuit.
-
-• **Drive** – compresse plus fort, pour un grave plus dense
-• **Warmth** – ajoute du corps
-• **Drift** – la souplesse avec laquelle la compression s’installe
-• **Pultec** – une remontée des graves avec un creux juste au-dessus</string>
-    <string name="dash_help_surround_body">Élargit l’image stéréo par la seule correction d’égalisation. Les voix restent au centre.
-
-• **Traditional** – un peu plus large
-• **Front Stage** – ramène la voix devant, comme des enceintes face à vous
-• **Ultra Wide** – le plus spacieux</string>
-    <string name="dash_help_dump_body">Optionnel. Aide JadOO à trouver la session audio de l’application qui joue, quand la recherche normale d’Android la manque.
-
-À accorder une fois depuis un ordinateur :
-
-**adb shell pm grant com.jadoo.amp android.permission.DUMP**</string>
+    <string name="dash_help_hires_body">Plus d’air et d’éclat en haut, sans toucher à l’égaliseur.\n\nAu-dessus de 5 kHz, la remontée arrive par paliers : environ +2,5 dB au début, jusqu’à +5,5 dB au-dessus de 14,5 kHz. Elle rend plus brillant ce qui est déjà là. Elle ne peut pas récupérer les détails qu’un fichier compressé a déjà perdus.</string>
+    <string name="dash_help_dbfb_body">Donne plus de poids et de punch aux basses sous environ 260 Hz.\n\n• **Normal** – une légère remontée\n• **High** – plus profond et plus affirmé</string>
+    <string name="dash_help_hdr_body">Rend un peu d’espace à la musique très compressée.\n\n• **Pure** – presque transparent. Le limiteur n’intervient que sur les crêtes.\n• **Restoration** – abaisse encore les passages les plus faibles, pour que le calme et le fort soient plus écartés.</string>
+    <string name="dash_help_analog_bass_body">Des basses à la couleur des vieux appareils : compression dans le grave, plus une correction façon Pultec. Cela copie le son de ces appareils, pas leur circuit.\n\n• **Drive** – compresse plus fort, pour un grave plus dense\n• **Warmth** – ajoute du corps\n• **Drift** – la souplesse avec laquelle la compression s’installe\n• **Pultec** – une remontée des graves avec un creux juste au-dessus</string>
+    <string name="dash_help_surround_body">Élargit l’image stéréo par la seule correction d’égalisation. Les voix restent au centre.\n\n• **Traditional** – un peu plus large\n• **Front Stage** – ramène la voix devant, comme des enceintes face à vous\n• **Ultra Wide** – le plus spacieux</string>
+    <string name="dash_help_dump_body">Optionnel. Aide JadOO à trouver la session audio de l’application qui joue, quand la recherche normale d’Android la manque.\n\nÀ accorder une fois depuis un ordinateur :\n\n**adb shell pm grant com.jadoo.amp android.permission.DUMP**</string>
     <string name="dash_help_tube_body">Un caractère chaud d’ampli à lampes, bon pour les morceaux fins ou aux sonorités clinques. C’est de la couleur seulement : un grave rond et des aigus plus doux. La vraie saturation à lampes n’est pas possible sur Android, c’est ce qui s’en approche le plus.</string>
-    <string name="dash_help_mobile_bass_body">Rend le petit haut-parleur de ton téléphone plus plein. Il ne descend pas vraiment dans les graves, alors on relève les notes juste au-dessus, qu’il peut reproduire.
-
-N’apparaît que lorsque le son sort par le haut-parleur du téléphone.</string>
-    <string name="dash_help_exciter_body">Ajoute présence et clarté entre 2 et 8 kHz, là où vivent les voix et les attaques.
-
-C’est une remontée douce, pas de nouveaux harmoniques. Poussé trop loin sur des morceaux brillants, cela peut devenir dur. Fonctionne sur toutes les sorties.</string>
-    <string name="dash_help_peq_body">Jusqu’à 16 filtres en plus de l’égaliseur graphique.
-
-Le moteur les applique sur les mêmes 15 bandes que l’égaliseur graphique : les filtres étroits ressortent donc plus larges que réglés. La courbe de l’écran d’accueil montre ce qui est réellement appliqué.</string>
-    <string name="dash_help_sbc_body">Deux versions pour le Bluetooth SBC. Choisis celle qui te plaît le plus.
-
-• **Classic** – plus lumineux et plus ouvert
-• **New** – prépare le signal avant le codec, pour des cymbales plus nettes et moins de sifflement aqueux
-
-SBC répartit ses bits selon le niveau et refait ce partage toutes les 3 ms. New réduit le tout haut, où les bits coûtent cher et s’entendent peu, et stabilise les aigus pour qu’ils ne se délitent pas.
-
-Réservé au SBC. Si tes écouteurs prennent en charge LDAC, LHDC ou aptX HD, utilise plutôt l’un de ceux-là.</string>
-    <string name="dash_help_loudness_body">Le grave et les aigus s’effacent à bas volume, parce que l’oreille fonctionne ainsi. Ce réglage les rétablit quand tu baisses le volume, pour que l’équilibre reste le même.
-
-## Niveau de référence
-Le niveau réel de ton matériel à plein volume. Règle-le à l’oreille, avec un morceau que tu connais.
-
-## Quantité
-La force de la correction. Baisse-la si la pleine force est trop.</string>
-    <string name="dash_help_per_app_body">Donne à chaque application ses propres réglages, activés dès qu’elle se met à jouer. Par exemple une accentuation de la voix pour les podcasts et la courbe complète pour la musique.
-
-Enregistré par application et par sortie.</string>
-    <string name="dash_help_gs_body">Les hausses ont besoin de marge au-dessus des morceaux forts, sinon elles saturent.
-
-## Activé (recommandé)
-Sur filaire et haut-parleur, l’entrée est réduite juste assez pour que le morceau reste aussi fort qu’avec les effets coupés. En Bluetooth, les hausses ne reculent que sur les moments les plus forts : rien n’est baissé.
-
-## Garder le volume plein
-Filaire, DAC et haut-parleur uniquement. Les effets ne baissent plus le volume à fond, mais les morceaux forts peuvent saturer. Le Bluetooth n’est pas concerné.
-
-## Désactivé
-Aucune protection. Des morceaux forts peuvent saturer avec plusieurs hausses actives. Utile seulement pour comparer avec les anciennes versions.</string>
+    <string name="dash_help_mobile_bass_body">Rend le petit haut-parleur de ton téléphone plus plein. Il ne descend pas vraiment dans les graves, alors on relève les notes juste au-dessus, qu’il peut reproduire.\n\nN’apparaît que lorsque le son sort par le haut-parleur du téléphone.</string>
+    <string name="dash_help_exciter_body">Ajoute présence et clarté entre 2 et 8 kHz, là où vivent les voix et les attaques.\n\nC’est une remontée douce, pas de nouveaux harmoniques. Poussé trop loin sur des morceaux brillants, cela peut devenir dur. Fonctionne sur toutes les sorties.</string>
+    <string name="dash_help_peq_body">Jusqu’à 16 filtres en plus de l’égaliseur graphique.\n\nLe moteur les applique sur les mêmes bandes que l’égaliseur graphique (15, ou 27 en mode avancé) : les filtres étroits ressortent donc plus larges que réglés. La courbe de l’écran d’accueil montre ce qui est réellement appliqué.</string>
+    <string name="dash_help_sbc_body">Deux versions pour le Bluetooth SBC. Choisis celle qui te plaît le plus.\n\n• **Classic** – plus lumineux et plus ouvert\n• **New** – prépare le signal avant le codec, pour des cymbales plus nettes et moins de sifflement aqueux\n\nSBC répartit ses bits selon le niveau et refait ce partage toutes les 3 ms. New réduit le tout haut, où les bits coûtent cher et s’entendent peu, et stabilise les aigus pour qu’ils ne se délitent pas.\n\nRéservé au SBC. Si tes écouteurs prennent en charge LDAC, LHDC ou aptX HD, utilise plutôt l’un de ceux-là.</string>
+    <string name="dash_help_loudness_body">Le grave et les aigus s’effacent à bas volume, parce que l’oreille fonctionne ainsi. Ce réglage les rétablit quand tu baisses le volume, pour que l’équilibre reste le même.\n\n## Niveau de référence\nLe niveau réel de ton matériel à plein volume. Règle-le à l’oreille, avec un morceau que tu connais.\n\n## Quantité\nLa force de la correction. Baisse-la si la pleine force est trop.</string>
+    <string name="dash_help_per_app_body">Donne à chaque application ses propres réglages, activés dès qu’elle se met à jouer. Par exemple une accentuation de la voix pour les podcasts et la courbe complète pour la musique.\n\nEnregistré par application et par sortie.</string>
+    <string name="dash_help_gs_body">Les hausses ont besoin de marge au-dessus des morceaux forts, sinon elles saturent.\n\n## Activé (recommandé)\nSur filaire et haut-parleur, JadOO libère juste assez de marge pour vos hausses. En Bluetooth, les hausses ne reculent que sur les moments les plus forts.\n\n## Garder le volume plein\nFilaire, DAC et haut-parleur uniquement. Les effets ne baissent plus le volume à fond, mais les morceaux forts peuvent saturer. Le Bluetooth n’est pas concerné.\n\n## Désactivé\nL’ancien comportement, gardé pour comparer. Des morceaux forts peuvent saturer avec plusieurs hausses actives.</string>
     <plurals name="dash_features_on">
         <item quantity="one">%1$d fonction</item>
         <item quantity="many">%1$d fonctions</item>

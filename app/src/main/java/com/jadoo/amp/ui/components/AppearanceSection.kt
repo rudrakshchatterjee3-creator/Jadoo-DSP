@@ -185,8 +185,10 @@ fun AppearanceSection(
         // ── Seed swatches, only when Custom is the mode ───────────────────
         AnimatedVisibility(
             visible = settings.mode == "CustomSeed",
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = expandVertically(com.jadoo.amp.ui.theme.JadooTheme.motion.standardSize) +
+                    fadeIn(com.jadoo.amp.ui.theme.JadooTheme.motion.fade),
+            exit = shrinkVertically(com.jadoo.amp.ui.theme.JadooTheme.motion.standardSize) +
+                   fadeOut(com.jadoo.amp.ui.theme.JadooTheme.motion.fade)
         ) {
             Row(
                 modifier = Modifier
@@ -268,8 +270,10 @@ fun AppearanceSection(
 
         AnimatedVisibility(
             visible = toneExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = expandVertically(com.jadoo.amp.ui.theme.JadooTheme.motion.standardSize) +
+                    fadeIn(com.jadoo.amp.ui.theme.JadooTheme.motion.fade),
+            exit = shrinkVertically(com.jadoo.amp.ui.theme.JadooTheme.motion.standardSize) +
+                   fadeOut(com.jadoo.amp.ui.theme.JadooTheme.motion.fade)
         ) {
             val tones = listOf(
                 "System" to stringResource(R.string.shr_tone_auto),

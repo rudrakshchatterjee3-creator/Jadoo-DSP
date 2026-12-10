@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hp_help_body">HearPrint 会分别测试每只耳朵。在 250 Hz 到 10 kHz 的八个音高上，轻柔的提示音从听不见开始慢慢变响；一听到就点一下。JadOO 会补全中间的音高，并把你听得较弱的部分提升约一半的差距（相对典型听力）。
-
-如果某次点击看起来像失误（与相邻音高或另一只耳朵差得很远），JadOO 会重放这个音，并保留重复出现的结果。开始前会快速确认每个提示音只到达一只耳朵。你也可以自己重测任何音高，或跳过一只耳朵（只用一只耳机时），两边都将使用另一只耳朵的结果。
-
-它不会让声音变暗：高频从不被削弱，低音的提升也永远不会超过高频。两只耳朵的曲线可以略有不同（最多相差 4 dB），但整体音量保持一致，所以立体声像不会偏移。结果只为当前输出保存，它测量的是你的耳朵和耳机的综合效果。如果开启了 AutoEQ，耳机部分交给 AutoEQ 处理。
-
-**口味档案：**几个问题，然后在你自己的音乐上做 A/B 选择。两个版本的人声音量相同，所以你选的是音色，不是音量。
-
-这是声音设置，不是听力测试，它不能告诉你任何医学上的听力信息。</string>
+    <string name="hp_help_body">HearPrint 会分别测试每只耳朵。在 250 Hz 到 10 kHz 的八个音高上，轻柔的提示音从听不见开始慢慢变响；一听到就点一下。JadOO 会补全中间的音高，并把你听得较弱的部分提升约一半的差距（相对典型听力）。在蓝牙上，安静的段落会得到少许额外提升，并在响亮段落之前逐渐消失。\n\n如果某次点击看起来像失误（与相邻音高或另一只耳朵差得很远），JadOO 会重放这个音，并保留重复出现的结果。开始前会快速确认每个提示音只到达一只耳朵。你也可以自己重测任何音高，或跳过一只耳朵（只用一只耳机时），两边都将使用另一只耳朵的结果。\n\n它不会让声音变暗：高频从不被削弱，低音的提升也永远不会超过高频。两只耳朵的曲线可以略有不同（最多相差 4 dB），但整体音量保持一致，所以立体声像不会偏移。结果只为当前输出保存，它测量的是你的耳朵和耳机的综合效果。如果开启了 AutoEQ，耳机部分交给 AutoEQ 处理。\n\n**口味档案：**几个问题，然后在你自己的音乐上做 A/B 选择。\n\n这是声音设置，不是听力测试，它不能告诉你任何医学上的听力信息。</string>
     <string name="hp_sub_speaker">仅适用于耳机</string>
     <string name="hp_sub_none">约两分钟，让 JadOO 适配你的每只耳朵</string>
     <string name="hp_sub_on">已适配你的耳朵</string>
     <string name="hp_sub_off">HearPrint 已保存，但已关闭</string>
     <string name="hp_strength">强度</string>
+    <string name="hp_compare">按住对比</string>
+    <string name="hp_small_result">你的听力接近典型水平，所以 HearPrint 只做很小的调整。这是好结果。</string>
     <string name="hp_retake">重新进行听力测试</string>
     <string name="hp_delete">删除</string>
     <string name="hp_delete_title">删除你的 HearPrint？</string>
@@ -78,4 +72,5 @@
     <string name="hp_output_changed_title">输出已更改</string>
     <string name="hp_output_changed_body">声音切换到了另一个输出设备，因此本次已停止，未保存任何内容。请在你想调节的输出设备上重新开始。</string>
     <string name="hp_output_changed_ok">好</string>
+    <string name="hp_both_off">全部关闭</string>
 </resources>

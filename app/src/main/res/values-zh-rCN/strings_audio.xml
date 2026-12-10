@@ -2,6 +2,7 @@
 <resources>
     <string name="aud_notif_channel_name">JadOO DSP 引擎</string>
     <string name="aud_notif_global_session">全局会话</string>
+    <string name="aud_system_audio">系统音频</string>
     <string name="aud_notif_status_bypass">引擎已开启 · 旁路（无任何效果生效）· %1$s</string>
     <string name="aud_notif_status_active">DSP 运行中 · %1$s</string>
     <string name="aud_notif_status_waiting">引擎已开启 · 等待播放</string>

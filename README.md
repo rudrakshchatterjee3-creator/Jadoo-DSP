@@ -9,7 +9,8 @@
 [![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](#)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](#)
-[![License](https://img.shields.io/badge/License-Proprietary-red)](#)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/rudrakshchatterjee)
 
 </div>
 
@@ -52,7 +53,7 @@ What it can't do matters just as much. JadOO never sees raw audio samples, becau
 
 ### Tone
 
-**15-band graphic EQ.** Centers run from 25 Hz to 16 kHz on the usual ISO steps. Each band's cutoff is the geometric mean of its center and the next one, so a boost lands where you drew it and not half an octave away.
+**Graphic EQ, 15 or 27 bands.** Standard has 15 bands from 25 Hz to 16 kHz on the usual ISO steps. Advanced has 27: 1/3 octave from 125 Hz to 16 kHz, plus five bands below that (20, 40, 63, 80 and 100 Hz), because the engine works in steps of about 21 to 23 Hz down there and can't fit more. Only one of the two plays; each keeps its own curve. With Advanced on, the whole Pre-EQ runs on 27 bands, so the parametric EQ and AutoEQ get finer too. Each band's cutoff is the geometric mean of its center and the next one, so a boost lands where you drew it and not half an octave away. You can draw the curve with one sweep, drag a fader, or step a band by 0.5 dB.
 
 **16-band parametric EQ.** Every band has its own frequency (20 Hz to 20 kHz), gain (±15 dB) and Q (0.1 to 18). There are eight filter types: peak, low shelf, high shelf, low-pass, high-pass, band-pass, notch and all-pass. You tap the graph to add a band and drag to move it. Each band has its own color, and there's a preamp for compensating boosts. The filter math is from Robert Bristow-Johnson's Audio EQ Cookbook. Presets can be saved, overwritten and deleted.
 
@@ -61,8 +62,6 @@ What it can't do matters just as much. JadOO never sees raw audio samples, becau
 **HearPrint.** A personal curve for you and the headphones you're wearing. A short tone test checks each ear on its own, in about two minutes for both: at eight pitches from 250 Hz to 10 kHz a soft beep starts silent and slowly gets louder, and you tap as soon as you hear it. A tap that looks like a slip (far from the pitches around it, or from your other ear) gets that beep played again, and the answer that repeats is kept; you can also redo any pitch yourself, or skip an ear if you only use one earbud. A quick check first asks which ear a beep is in, to catch headphones worn the wrong way round or Mono/spatial audio mixing the two sides. The pitches in between (3, 5 and 12 kHz) are filled in from their neighbours. That's compared with typical hearing (ISO 226), and the regions you hear less get about half the difference back: at most +6 dB, +4 dB at 12 kHz, smoothed so one shaky beep can't spike the curve. It never makes the sound darker: treble is never cut, bass and low mids get at most +2 dB and never more than the treble. Each ear can get a slightly different shape (at most 4 dB apart at any pitch), but never a different overall level, so the stereo image stays put. Nothing is calibrated, so it measures your ears and your headphones together, which is why it's saved per output. If an AutoEQ correction is on, HearPrint leaves the headphone part to it. It is a sound setting, not a hearing test, and it can't tell you anything medical. It's not available on the phone speaker.
 
 **Taste profile.** HearPrint's second half: what you like, not what you miss. A few questions set a starting point, then you choose between two versions of your own music (or the built-in reference track) until the app has learned how much bass, warmth, clarity and air you prefer. Usually 9 to 19 choices, about three minutes. The two versions always keep the voice at exactly the same level, so you're comparing tone, not volume. You can keep up to eight named tastes per output and switch between them.
-
-**JadOO AI (optional).** In the taste questions you can also describe the sound you want in your own words. If you install JadOO AI, a small language model (Qwen3 0.6B) reads that text on your phone and nudges the starting point by at most 3 dB per dimension. It isn't in the APK: it's a one-time download of about 365 MB from Google and Hugging Face, checked against fixed SHA-256 hashes before it's used, and it needs a 64-bit ARM phone. What you write never leaves the phone. You can remove it again from the same screen.
 
 ### Character
 
@@ -147,7 +146,7 @@ Boosts need headroom, or loud songs clip. How JadOO makes room depends on the ro
 
 JadOO attaches one `DynamicsProcessing` effect to Android's global audio session, which is the shared mix that every app's sound passes through. Each feature you switch on becomes gain, ratio and threshold numbers on bands inside that one effect. There are four stages:
 
-1. **Pre-EQ** (15 bands): your graphic EQ, the parametric EQ, HearPrint, your taste profile, Surround+ and the other tonal shapes, summed per band.
+1. **Pre-EQ** (15 bands, or 27 with the Advanced graphic EQ): your graphic EQ, the parametric EQ, HearPrint, your taste profile, Surround+ and the other tonal shapes, summed per band.
 2. **Multiband compressor** (up to 12 bands): shared out between Analog Bass, DBFB, HDR Dynamics, Hi-Res and the Exciter, each on its own range.
 3. **Post-EQ**: Analog Bass's Pultec boost and cut, or Mobile Bass's small overtone shelf.
 4. **Limiter**: the safety ceiling. It measures average level, not peaks, so it can't stop clipping on its own.
@@ -218,7 +217,7 @@ The APK lands at `app/build/outputs/apk/github/release/JadOO-DSP-github-release.
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keep the DSP service alive while music plays (the media-playback type is required on Android 14 and up) |
 | `POST_NOTIFICATIONS` | Show the ongoing "DSP active" notification (Android 13 and up) |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Let you exempt JadOO from battery optimization so the service isn't suspended mid-track |
-| `INTERNET` | Check GitHub for new versions, download updates you choose to install, download updated tuning content, fetch AutoEQ profiles, and download JadOO AI if you choose to install it. Nothing personal is sent. |
+| `INTERNET` | Check GitHub for new versions, download updates you choose to install, download updated tuning content, fetch AutoEQ profiles. Nothing personal is sent. |
 | `REQUEST_INSTALL_PACKAGES` | Install an update you approved from inside the app |
 | `DUMP` (optional) | A fallback for finding the playing app's audio session through `dumpsys`. It isn't granted at install. You grant it with `adb shell pm grant com.jadoo.amp android.permission.DUMP`. |
 
@@ -253,4 +252,6 @@ Every permission and audio call the app makes is in this repository under [`app/
 
 HearPrint's taste profile ships a 50-second excerpt of ["Come Inside"](https://ccmixter.org/files/snowflake/59564) by snowflake, featuring starfrosch, jlbrock44 and mindmapthat, as its reference track. It is licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The excerpt runs from 1:36 to 2:26, with 1.5-second fades added, encoded to Ogg Vorbis (`app/src/main/assets/reference/taste_reference.ogg`).
 
-JadOO AI is optional and is not part of the APK. When the user installs it, it downloads Qwen3 0.6B (Qwen team, [Apache 2.0](https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE)) and Google's LiteRT-LM runtime (Apache 2.0).
+## License
+
+JadOO DSP is free software, released under the [GNU General Public License v3.0](LICENSE).

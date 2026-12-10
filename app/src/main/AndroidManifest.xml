@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Haptic feedback on sliders, steppers and toggles (normal permission). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- REQUEST_INSTALL_PACKAGES, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS and the
@@ -77,6 +79,9 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Long-press launcher shortcuts: power, Parametric EQ, Devices, signal chain. -->
+            <meta-data android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <service android:name=".audio.JadooDspService"
@@ -122,6 +127,26 @@
             <intent-filter>
                 <action android:name="com.jadoo.amp.action.POWER" />
             </intent-filter>
+        </receiver>
+
+        <!-- Home-screen widgets. See widget/JadooWidgets. -->
+        <receiver android:name=".widget.PowerWidgetProvider"
+            android:label="@string/widget_power_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_power_info" />
+        </receiver>
+        <receiver android:name=".widget.EqWidgetProvider"
+            android:label="@string/widget_eq_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_eq_info" />
         </receiver>
 
         </application>

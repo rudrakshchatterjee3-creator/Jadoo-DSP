@@ -16,6 +16,11 @@
     <!-- MainActivity: import profile dialog -->
     <string name="shr_import_title">Save Imported Profile</string>
     <string name="shr_import_body">Give this imported profile a name. It\'ll be saved separately - your current device profile won\'t be changed.</string>
+    <string name="shr_restore_title">Import backup</string>
+    <string name="shr_restore_all_body">This backup holds all your settings: every headphone, speaker and car profile, per-app and saved profiles, presets, appearance and language.</string>
+    <string name="shr_restore_all">Restore everything</string>
+    <string name="shr_restore_or_save">Or keep your current settings and save the backup as one profile:</string>
+    <string name="shr_restore_done">All settings restored</string>
     <string name="shr_import_name_label">Profile name</string>
     <string name="shr_import_name_empty">Please enter a name</string>
     <string name="shr_import_name_exists">Name already exists - try another</string>

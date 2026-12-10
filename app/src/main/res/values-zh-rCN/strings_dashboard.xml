@@ -49,8 +49,6 @@
     <string name="dash_not_now">暂不</string>
     <string name="dash_open_settings">打开设置</string>
     <string name="dash_dev_options_toast">连续点按版本号（部分机型为“OS 版本”）7 次即可解锁开发者选项，然后再回来</string>
-    <string name="dash_geq_sub_on">15 个频段 · 点按曲线图展开</string>
-    <string name="dash_geq_sub_off">15 段均衡器</string>
     <string name="dash_peq_sub">16 个滤波器，支持 Q 值与滤波器类型</string>
     <string name="dash_edit_filters">编辑滤波器</string>
     <string name="dash_search_headphones">搜索 8,000+ 款实测耳机</string>
@@ -58,7 +56,7 @@
     <string name="dash_ab_on">Drive、温暖感与 Pultec 低频</string>
     <string name="dash_ab_off">复古硬件低音</string>
     <string name="dash_warmth">温暖感</string>
-    <string name="dash_drift">Drift</string>
+    <string name="dash_drift">漂移</string>
     <string name="dash_pultec_inactive">Pultec EQ · Mobile Bass 开启时不生效</string>
     <string name="dash_pultec_freq">Pultec EQ 频率</string>
     <string name="dash_boost">提升</string>
@@ -77,11 +75,11 @@
     <string name="dash_hdr_off">让被过度压缩的母带重新舒展</string>
     <string name="dash_mode_dbfb_normal">标准</string>
     <string name="dash_mode_dbfb_high">强</string>
-    <string name="dash_mode_hdr_pure">Pure</string>
-    <string name="dash_mode_hdr_restoration">Restoration</string>
+    <string name="dash_mode_hdr_pure">纯净</string>
+    <string name="dash_mode_hdr_restoration">修复</string>
     <string name="dash_mode_sbc_classic">经典</string>
     <string name="dash_mode_sbc_new">新版</string>
-    <string name="dash_mode_surround_traditional">Traditional</string>
+    <string name="dash_mode_surround_traditional">传统</string>
     <string name="dash_tagline_off">无空间处理</string>
     <string name="dash_tagline_traditional">自然的立体声宽度</string>
     <string name="dash_tagline_front">前方投射</string>
@@ -103,12 +101,8 @@
     <string name="dash_dt_over_ear">包耳式耳机</string>
     <string name="dash_dt_compact_speaker">便携音箱</string>
     <string name="dash_dt_home_speaker">家用音箱</string>
-    <string name="dash_eq_title">15 段 EQ</string>
-    <string name="dash_eq_subtitle">保存并调用自定义曲线</string>
-    <string name="dash_eq_close">关闭 EQ 编辑器</string>
     <string name="dash_overwrite_named">覆盖“%1$s”</string>
     <string name="dash_eq_reset_flat_paren">重置（平直）</string>
-    <string name="dash_eq_reset_flat">重置为平直</string>
     <string name="dash_eq_overwrite_current">用当前 EQ 覆盖</string>
     <string name="dash_eq_save_current">保存当前</string>
     <string name="dash_preset_acoustic">原声</string>
@@ -148,82 +142,34 @@
     <string name="dash_import_settings_sub">从备份文件恢复</string>
     <string name="dash_send_diagnostics">发送诊断信息</string>
     <string name="dash_send_diagnostics_sub">查看日志和设置报告，仅在你选择时才会分享</string>
+    <string name="dash_group_support">支持</string>
+    <string name="dash_donate">捐赠</string>
+    <string name="dash_donate_sub">在 Ko-fi 上支持开发，将在浏览器中打开。</string>
     <string name="dash_diag_text">包含设备与应用版本、当前设置、上次崩溃记录（如有），以及 JadOO 自身的近期日志。不含音频、曲目名称或个人数据。只有点按“分享”后才会发送。</string>
     <string name="dash_diag_error">无法生成报告：%1$s</string>
     <string name="dash_collecting">正在收集…</string>
     <string name="dash_live_stream">实时流数据</string>
     <string name="dash_dump_granted">已授予 DUMP · 完整信号路径</string>
     <string name="dash_dump_optional">通过 adb 授予 DUMP（可选）</string>
-    <string name="dash_surround_title">Surround Mode</string>
+    <string name="dash_surround_title">环绕模式</string>
     <string name="dash_surround_subtitle">基于 EQ 的声场拓宽，无需重采样</string>
     <string name="dash_help_dump_title">DUMP 权限</string>
     <string name="dash_help_per_app_title">按应用配置</string>
     <string name="dash_help_gs_title">精确增益结构</string>
-    <string name="dash_help_hires_body">让高频更有空气感和光泽，不用动均衡器。
-
-5 kHz 以上分段抬升：开始约 +2.5 dB，14.5 kHz 以上最多 +5.5 dB。它会让本来就有的高频更亮，但找不回压缩文件已经丢掉的细节。</string>
-    <string name="dash_help_dbfb_body">让 250 Hz 左右以下的低音更有分量、更有力度。
-
-• **Normal**：轻微提升
-• **High**：更深、更有力</string>
-    <string name="dash_help_hdr_body">给被压得很死的音乐找回一点空间。
-
-• **Pure**：几乎透明，限制器只压住峰值
-• **Restoration**：把最轻的部分再压低一点，让轻和响的对比更明显。</string>
-    <string name="dash_help_analog_bass_body">模仿老式硬件的低音质感：低频压缩，加上 Pultec 式的均衡。它复刻的是这些设备的声音，而不是电路。
-
-• **Drive**：压得更狠，低频更密实
-• **Warmth**：增加丰满度
-• **Drift**：压缩起效的松紧
-• **Pultec**：低频提升，紧挨着上方有一个凹陷</string>
-    <string name="dash_help_surround_body">只靠均衡塑形来加宽立体声，人声仍然居中。
-
-• **Traditional**：稍微宽一点
-• **Front Stage**：把人声推到前面，像面前的音箱
-• **Ultra Wide**：最开阔</string>
-    <string name="dash_help_dump_body">可选。当系统自带的查找失败时，帮助 JadOO 找到正在播放的应用的音频会话。
-
-在电脑上执行一次即可：
-
-**adb shell pm grant com.jadoo.amp android.permission.DUMP**</string>
+    <string name="dash_help_hires_body">让高频更有空气感和光泽，不用动均衡器。\n\n5 kHz 以上分段抬升：开始约 +2.5 dB，14.5 kHz 以上最多 +5.5 dB。它会让本来就有的高频更亮，但找不回压缩文件已经丢掉的细节。</string>
+    <string name="dash_help_dbfb_body">让 250 Hz 左右以下的低音更有分量、更有力度。\n\n• **Normal**：轻微提升\n• **High**：更深、更有力</string>
+    <string name="dash_help_hdr_body">给被压得很死的音乐找回一点空间。\n\n• **Pure**：几乎透明，限制器只压住峰值\n• **Restoration**：把最轻的部分再压低一点，让轻和响的对比更明显。</string>
+    <string name="dash_help_analog_bass_body">模仿老式硬件的低音质感：低频压缩，加上 Pultec 式的均衡。它复刻的是这些设备的声音，而不是电路。\n\n• **Drive**：压得更狠，低频更密实\n• **Warmth**：增加丰满度\n• **Drift**：压缩起效的松紧\n• **Pultec**：低频提升，紧挨着上方有一个凹陷</string>
+    <string name="dash_help_surround_body">只靠均衡塑形来加宽立体声，人声仍然居中。\n\n• **Traditional**：稍微宽一点\n• **Front Stage**：把人声推到前面，像面前的音箱\n• **Ultra Wide**：最开阔</string>
+    <string name="dash_help_dump_body">可选。当系统自带的查找失败时，帮助 JadOO 找到正在播放的应用的音频会话。\n\n在电脑上执行一次即可：\n\n**adb shell pm grant com.jadoo.amp android.permission.DUMP**</string>
     <string name="dash_help_tube_body">电子管放大器那种温暖的音色，适合单薄或听起来太冷硬的歌曲。它只是音色：低频柔和地鼓起，高频稍微收一点。Android 上做不出真正的电子管饱和，这已经是最接近的了。</string>
-    <string name="dash_help_mobile_bass_body">让手机自带的小喇叭听起来更饱满。它下不到真正的低音，所以把它还能放出来的、略高一些的音提上来。
-
-只有声音从手机喇叭播放时才会出现。</string>
-    <string name="dash_help_exciter_body">在 2–8 kHz 增加临场感和清晰度，人声和瞬态大多在这里。
-
-这是温和的提升，不会生成新的泛音。在亮的歌曲上开太大会变刺耳。所有输出都能用。</string>
-    <string name="dash_help_peq_body">在图形均衡器之外，最多 16 个滤波器。
-
-引擎把它们放到和图形均衡器相同的 15 个频段上，所以窄滤波器会比设定的更宽。主屏幕上的曲线显示的是实际生效的结果。</string>
-    <string name="dash_help_sbc_body">给 SBC 蓝牙的两种风格，选你听着更顺耳的那个。
-
-• **Classic**：更明亮、更开阔
-• **New**：编码前先处理信号，让镲片更顺，水润的嘶嘶声更少
-
-SBC 按响度分配比特，每 3 毫秒重新分配一次。New 会压下最顶端的高频（那里比特昂贵又听不太出来），并稳住高频，让它不至于碎掉。
-
-仅适用于 SBC。如果你的耳机支持 LDAC、LHDC 或 aptX HD，请改用其中之一。</string>
-    <string name="dash_help_loudness_body">耳朵在小音量下本来就听不到低音和高音。你把音量调小时，这个功能把它们补回来，让音色平衡保持不变。
-
-## 参考音量
-你的设备在最大音量时实际能有多响。用一首熟悉的歌，凭耳朵设定。
-
-## 强度
-修正量有多大。满强度如果太多，就调低。</string>
-    <string name="dash_help_per_app_body">让每个应用有自己的设置，它开始播放时自动切换。比如播客用偏重人声的音色，音乐用完整曲线。
-
-按应用和输出分别保存。</string>
-    <string name="dash_help_gs_body">加强的部分需要在响亮的歌曲之上留出余量，否则会削波失真。
-
-## 开启（推荐）
-在有线和扬声器上，输入会被压低到刚好让歌曲和关闭效果时一样响。在蓝牙上，增益只在最响的地方退让，不会整体变小。
-
-## 保持完整音量
-仅限有线、DAC 和扬声器。开启效果后，最大音量下不会再降低音量，但响亮的歌曲可能削波。蓝牙不受影响。
-
-## 关闭
-没有保护。多个增益同时开启时，响亮的歌曲可能削波。只适合和旧版本做对比。</string>
+    <string name="dash_help_mobile_bass_body">让手机自带的小喇叭听起来更饱满。它下不到真正的低音，所以把它还能放出来的、略高一些的音提上来。\n\n只有声音从手机喇叭播放时才会出现。</string>
+    <string name="dash_help_exciter_body">在 2–8 kHz 增加临场感和清晰度，人声和瞬态大多在这里。\n\n这是温和的提升，不会生成新的泛音。在亮的歌曲上开太大会变刺耳。所有输出都能用。</string>
+    <string name="dash_help_peq_body">在图形均衡器之外，最多 16 个滤波器。\n\n引擎把它们放到和图形均衡器相同的频段上（15 个，高级模式下为 27 个），所以窄滤波器会比设定的更宽。主屏幕上的曲线显示的是实际生效的结果。</string>
+    <string name="dash_help_sbc_body">给 SBC 蓝牙的两种风格，选你听着更顺耳的那个。\n\n• **Classic**：更明亮、更开阔\n• **New**：编码前先处理信号，让镲片更顺，水润的嘶嘶声更少\n\nSBC 按响度分配比特，每 3 毫秒重新分配一次。New 会压下最顶端的高频（那里比特昂贵又听不太出来），并稳住高频，让它不至于碎掉。\n\n仅适用于 SBC。如果你的耳机支持 LDAC、LHDC 或 aptX HD，请改用其中之一。</string>
+    <string name="dash_help_loudness_body">耳朵在小音量下本来就听不到低音和高音。你把音量调小时，这个功能把它们补回来，让音色平衡保持不变。\n\n## 参考音量\n你的设备在最大音量时实际能有多响。用一首熟悉的歌，凭耳朵设定。\n\n## 强度\n修正量有多大。满强度如果太多，就调低。</string>
+    <string name="dash_help_per_app_body">让每个应用有自己的设置，它开始播放时自动切换。比如播客用偏重人声的音色，音乐用完整曲线。\n\n按应用和输出分别保存。</string>
+    <string name="dash_help_gs_body">加强的部分需要在响亮的歌曲之上留出余量，否则会削波失真。\n\n## 开启（推荐）\n在有线和扬声器上，JadOO 会为增益留出刚好够用的余量。在蓝牙上，增益只在最响的地方退让。\n\n## 保持完整音量\n仅限有线、DAC 和扬声器。开启效果后，最大音量下不会再降低音量，但响亮的歌曲可能削波。蓝牙不受影响。\n\n## 关闭\n旧版的处理方式，供对比使用。多个增益同时开启时，响亮的歌曲可能削波。</string>
     <plurals name="dash_features_on">
         <item quantity="other">%1$d 项功能</item>
     </plurals>

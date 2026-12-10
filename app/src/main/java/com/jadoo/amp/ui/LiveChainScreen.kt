@@ -93,6 +93,7 @@ import androidx.compose.ui.res.stringResource
 import com.jadoo.amp.R
 import com.jadoo.amp.audio.AudioChainProbe
 import com.jadoo.amp.audio.AudioChainProbe.ChainSnapshot
+import com.jadoo.amp.session.isSystemAudioId
 import com.jadoo.amp.audio.SurroundMode
 import com.jadoo.amp.ui.theme.JadooTheme
 import com.jadoo.amp.ui.components.*
@@ -170,7 +171,7 @@ private fun rememberChainSnapshot(state: LiveChainState, intervalMs: Long, readC
 
 private enum class Tone { Clean, Changed, Quiet }
 
-private class Verdict(val text: String, val detail: String?, val tone: Tone)
+private class Verdict(val text: String, val detail: String?, val tone: Tone, val command: String? = null)
 
 private fun dspInPath(state: LiveChainState, snapshot: ChainSnapshot?): Boolean? {
     val thread = snapshot?.thread ?: return null
@@ -182,7 +183,7 @@ private fun dspInPath(state: LiveChainState, snapshot: ChainSnapshot?): Boolean?
 private fun activeTrack(snapshot: ChainSnapshot?) = snapshot?.track?.takeIf { it.active }
 
 /** Shell command shown (untranslated) when the DUMP permission is missing. */
-private const val GRANT_DUMP_COMMAND = "adb shell pm grant com.jadoo.amp android.permission.DUMP"
+internal const val GRANT_DUMP_COMMAND = "adb shell pm grant com.jadoo.amp android.permission.DUMP"
 
 /** The one-line answer to "what is happening to my audio?". */
 @Composable
@@ -191,7 +192,7 @@ private fun verdict(state: LiveChainState, snapshot: ChainSnapshot?): Verdict {
     val track = activeTrack(snapshot)
     return when {
         !state.dumpPermissionEnabled -> Verdict(stringResource(R.string.scr_chain_limited),
-            stringResource(R.string.scr_chain_grant_dump, GRANT_DUMP_COMMAND), Tone.Quiet)
+            stringResource(R.string.scr_chain_grant_dump_short), Tone.Quiet, command = GRANT_DUMP_COMMAND)
         snapshot == null -> Verdict(stringResource(R.string.scr_chain_tracing), null, Tone.Quiet)
         track == null || thread == null -> Verdict(stringResource(R.string.scr_chain_nothing_playing),
             stringResource(R.string.scr_chain_start_playback), Tone.Quiet)
@@ -260,7 +261,7 @@ private val LocalWireFlow = androidx.compose.runtime.compositionLocalOf<Float?> 
 private fun rememberWireFlow(flowing: Boolean): Float? {
     if (!flowing || !JadooTheme.motion.enabled) return null
     val t = rememberInfiniteTransition(label = "wire_flow")
-    return t.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "phase").value
+    return t.animateFloat(0f, 1f, JadooTheme.motion.flow, label = "phase").value
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.wire(
@@ -343,9 +344,14 @@ private fun outputFormat(snapshot: ChainSnapshot?): String? {
 }
 
 @Composable
-private fun sourceName(state: LiveChainState, snapshot: ChainSnapshot?): String =
-    snapshot?.sourceLabel ?: snapshot?.sourcePackage ?: state.appLabel ?: state.appPackage
+private fun sourceName(state: LiveChainState, snapshot: ChainSnapshot?): String {
+    val systemAudio = stringResource(R.string.aud_system_audio)
+    fun named(label: String?, pkg: String?): String? =
+        if (isSystemAudioId(pkg)) systemAudio else label ?: pkg
+    return named(snapshot?.sourceLabel, snapshot?.sourcePackage)
+        ?: named(state.appLabel, state.appPackage)
         ?: stringResource(R.string.scr_chain_no_app)
+}
 
 // ── Dashboard card ──────────────────────────────────────────────────────
 
@@ -366,7 +372,7 @@ fun LiveChainCard(
     JadooSurface(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = JadooTheme.shapes.card,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 3.dp
     ) {
@@ -440,7 +446,10 @@ fun LiveChainScreen(
     state: LiveChainState,
     onNavigateBack: () -> Unit
 ) {
-    val snapshot = rememberChainSnapshot(state, intervalMs = 1_000L, readCodec = true)
+    // Each probe runs two dumpsys calls (about 250 ms of system work and about
+    // 160 KB of text). 1 s kept that running every second while this screen was
+    // open, so it matches the 3 s summary card instead.
+    val snapshot = rememberChainSnapshot(state, intervalMs = 3_000L, readCodec = true)
     val thread = snapshot?.thread
     val track = activeTrack(snapshot)
     val v = verdict(state, snapshot)
@@ -494,6 +503,10 @@ fun LiveChainScreen(
                         Text(it, style = MaterialTheme.typography.bodyMedium,
                              color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    v.command?.let {
+                        Spacer(Modifier.height(8.dp))
+                        com.jadoo.amp.ui.components.CopyCommandBox(it)
+                    }
                 }
             }
             notes.forEach { note ->
@@ -526,7 +539,7 @@ fun LiveChainScreen(
                 fact = streamFormat(snapshot) ?: stringResource(
                     if (state.dumpPermissionEnabled) R.string.scr_chain_not_playing else R.string.scr_chain_needs_dump),
                 details = buildList {
-                    (snapshot?.sourcePackage ?: state.appPackage)?.let {
+                    (snapshot?.sourcePackage ?: state.appPackage)?.takeUnless { isSystemAudioId(it) }?.let {
                         add(stringResource(R.string.scr_chain_package) to it)
                     }
                     track?.let {
@@ -660,7 +673,7 @@ private fun StageNode(
         Column(
             Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(JadooTheme.shapes.control)
                 .clickable(enabled = details.isNotEmpty()) { expanded = !expanded }
                 .heightIn(min = 48.dp)
                 .padding(bottom = 4.dp)
@@ -686,7 +699,10 @@ private fun StageNode(
                          Modifier.glassLabelTint() else Modifier)
             }
             AnimatedVisibility(expanded,
-                enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                enter = expandVertically(com.jadoo.amp.ui.theme.JadooTheme.motion.standardSize) +
+                        fadeIn(com.jadoo.amp.ui.theme.JadooTheme.motion.fade),
+                exit = shrinkVertically(com.jadoo.amp.ui.theme.JadooTheme.motion.standardSize) +
+                       fadeOut(com.jadoo.amp.ui.theme.JadooTheme.motion.fade)) {
                 Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     details.forEach { (label, detail) -> DetailRow(label, detail) }
                 }

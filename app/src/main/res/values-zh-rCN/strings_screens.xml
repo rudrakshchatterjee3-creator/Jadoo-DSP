@@ -63,7 +63,7 @@
     <string name="scr_ae_measured_by_lab">测量方：%1$s</string>
     <string name="scr_ae_hide_filters">隐藏滤波器</string>
     <string name="scr_ae_show_filters">显示滤波器</string>
-    <string name="scr_ae_replaces">将替换 %1$s 的参数 EQ。过窄的滤波器会被 JadOO 的 15 频段引擎平滑处理。</string>
+    <string name="scr_ae_replaces">将替换 %1$s 的参数 EQ。过窄的滤波器会被 JadOO 的频段引擎平滑处理（15 个频段，高级图形均衡器为 27 个）。</string>
     <string name="scr_ae_apply">应用到参数 EQ</string>
     <string name="scr_ae_back_to_search">返回搜索</string>
 
@@ -133,7 +133,7 @@
     <string name="scr_onb_headline_4">数据绝不\n离开手机。</string>
     <string name="scr_onb_body_1">JadOO 会在手机上实时处理正在播放的任何音频，无论是音乐应用、视频还是游戏。</string>
     <string name="scr_onb_body_2">从 8,000+ 份实验室测量数据中选择你的型号，JadOO 会将其响应校正至中性目标曲线。</string>
-    <string name="scr_onb_body_3">15 频段图形 EQ、16 个参数滤波器、Analog Bass、Tube，以及保持人声居中的更宽声场。</string>
+    <string name="scr_onb_body_3">15 或 27 频段图形 EQ、16 个参数滤波器、Analog Bass、Tube，以及保持人声居中的更宽声场。</string>
     <string name="scr_onb_body_4">无需账号，无云端，无订阅。请在弹出提示时允许通知，这样引擎才能持续运行。</string>
     <string name="scr_onb_skip">跳过</string>
     <string name="scr_onb_continue">继续</string>
@@ -165,4 +165,18 @@
     <string name="ill2_per_app">每个应用保留自己的声音</string>
     <string name="ill2_hp_tones">每个音高能听到的最小音量</string>
     <string name="ill2_hp_lift">补回约一半的差距</string>
+    <string name="scr_ae_import">导入</string>
+    <string name="scr_ae_import_title">导入 AutoEQ 配置</string>
+    <string name="scr_ae_import_body">粘贴 AutoEQ 的 ParametricEQ.txt 文本，或选择文件。其中的滤波器会替换当前参数组，与测量配置相同。</string>
+    <string name="scr_ae_import_choose">选择文件</string>
+    <string name="scr_ae_import_error">这段文本中没有找到滤波器。请粘贴 AutoEQ 的 ParametricEQ.txt。</string>
+    <string name="scr_ae_import_read_failed">无法读取该文件。</string>
+    <string name="scr_ae_import_name">已导入的配置</string>
+    <string name="scr_peq_presets">预设</string>
+    <string name="scr_peq_presets_empty">还没有保存的预设。保存当前参数组，之后即可随时调回。</string>
+    <string name="scr_peq_preset_name">预设名称</string>
+    <string name="scr_peq_delete_preset_text">删除预设“%1$s”？此操作无法撤销。</string>
+    <string name="scr_peq_enter_value">输入数值</string>
+    <string name="scr_peq_value_range">范围 %1$s 至 %2$s</string>
+    <string name="scr_peq_value_invalid">请输入该范围内的数字。</string>
 </resources>

@@ -9,7 +9,7 @@
     <string name="tp_music_off">Noch keine Musik</string>
     <string name="tp_start">Starten</string>
     <string name="tp_intro_headline">Jetzt dein Geschmack</string>
-    <string name="tp_intro_body">Der Hörtest gleicht aus, was deine Ohren verpassen. Dein Geschmack ist die andere Hälfte: ein paar Fragen, dann kurze Entscheidungen zwischen zwei Versionen deiner eigenen Musik. A und B halten die Stimme immer auf genau demselben Pegel, es entscheidet also nur der Klang. Etwa 3 Minuten.</string>
+    <string name="tp_intro_body">Der Hörtest gleicht aus, was deine Ohren verpassen. Dein Geschmack ist die andere Hälfte: ein paar Fragen, dann kurze Entscheidungen zwischen zwei Versionen deiner eigenen Musik. Etwa 3 Minuten.</string>
     <string name="tp_play_music">Spiel einen Song, den du gut kennst, in einer beliebigen App (Musik-App, YouTube, eine Datei) in deiner gewohnten Lautstärke und komm dann hierher zurück.</string>
     <string name="tp_next">Weiter</string>
     <string name="tp_skip">Überspringen</string>
@@ -22,8 +22,6 @@
     <string name="tp_q_vocal">Stimmen und Instrumente: Wie sollen sie klingen?</string>
     <string name="tp_q_treble">Becken und Glanz?</string>
     <string name="tp_q_volume">Wie laut hörst du meistens?</string>
-    <string name="tp_q_words">Beschreib deinen idealen Klang mit eigenen Worten</string>
-    <string name="tp_words_optional">Optional. JadOO liest es auf deinem Handy, nichts wird gesendet.</string>
     <string name="tp_g_pop">Pop</string>
     <string name="tp_g_edm">EDM und Hip-Hop</string>
     <string name="tp_g_rock">Rock und Metal</string>
@@ -45,7 +43,6 @@
     <string name="tp_vol_quiet">Leise</string>
     <string name="tp_vol_medium">Mittel</string>
     <string name="tp_vol_loud">Laut</string>
-    <string name="tp_words_stereo">Stereotrennung gehört nicht zum Geschmack: Er formt den Klang, in beiden Ohren gleich. Für die Stereobreite ist der Surround-Modus im Dashboard zuständig.</string>
     <string name="tp_focus_bass">Achte auf den Bass</string>
     <string name="tp_focus_warmth">Achte auf Körper und Wärme</string>
     <string name="tp_focus_clarity">Achte auf Stimmen und Details</string>
@@ -95,4 +92,6 @@
     <string name="tp_ref_credit">Referenztrack: „Come Inside“ von snowflake, feat. starfrosch, jlbrock44 und mindmapthat (ccmixter.org), CC BY 3.0. Ein 50-Sekunden-Ausschnitt mit Blenden.</string>
     <string name="tp_partial_title">HearPrint ist teilweise</string>
     <string name="tp_partial_body">HearPrint hat zwei Hälften. Der Hörtest gleicht aus, was deine Ohren verpassen, und bei gutem Gehör ist das nur wenig. Dein Geschmacksprofil ist die andere Hälfte: etwa 3 Minuten Fragen und A/B-Entscheidungen mit deiner eigenen Musik, und von dort kommt der größte Unterschied.</string>
+    <string name="tp_sub_taste_only">Geschmack an, Gehör aus</string>
+    <string name="tp_no_taste">Ohne Geschmack</string>
 </resources>

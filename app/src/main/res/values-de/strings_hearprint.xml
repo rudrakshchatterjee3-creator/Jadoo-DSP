@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hp_help_body">HearPrint testet jedes Ohr einzeln. Bei acht Tonhöhen von 250 Hz bis 10 kHz beginnt ein leiser Piepton unhörbar und wird langsam lauter; tippe, sobald du ihn hörst. JadOO ergänzt die Tonhöhen dazwischen und hebt die Bereiche, die du schlechter hörst, um etwa die Hälfte des Abstands zum üblichen Gehör an.
-
-Sieht ein Tippen nach einem Versehen aus (weit weg von den Tonhöhen daneben oder von deinem anderen Ohr), spielt JadOO diesen Ton noch einmal und behält die Antwort, die sich wiederholt. Eine kurze Prüfung vorab stellt sicher, dass jeder Ton wirklich nur ein Ohr erreicht. Du kannst auch jede Tonhöhe selbst wiederholen oder ein Ohr überspringen (ein Ohrhörer): Dann gilt das Ergebnis des anderen Ohrs für beide.
-
-Der Klang wird dadurch nie dumpfer: Höhen werden nie abgesenkt, und der Bass bekommt nie mehr Anhebung als die Höhen. Die beiden Ohren können leicht unterschiedliche Kurven bekommen (höchstens 4 dB auseinander), ihr Gesamtpegel bleibt aber gleich, das Stereobild bleibt also stabil. Sie wird nur für diese Ausgabe gespeichert und misst Ohren und Kopfhörer zusammen. Ist AutoEQ an, übernimmt es den Kopfhörer-Anteil.
-
-**Geschmacksprofil:** ein paar Fragen, dann A/B-Vergleiche mit deiner eigenen Musik. Die Stimme bleibt in beiden gleich laut, du wählst also Klang, nicht Lautstärke.
-
-Das ist eine Klangeinstellung, kein Hörtest, und sie sagt nichts medizinisch Gültiges über dein Gehör.</string>
+    <string name="hp_help_body">HearPrint testet jedes Ohr einzeln. Bei acht Tonhöhen von 250 Hz bis 10 kHz beginnt ein leiser Piepton unhörbar und wird langsam lauter; tippe, sobald du ihn hörst. JadOO ergänzt die Tonhöhen dazwischen und hebt die Bereiche, die du schlechter hörst, um etwa die Hälfte des Abstands zum üblichen Gehör an. Bei Bluetooth bekommen leise Stellen etwas mehr Anhebung, die vor den lauten ausklingt.\n\nSieht ein Tippen nach einem Versehen aus (weit weg von den Tonhöhen daneben oder von deinem anderen Ohr), spielt JadOO diesen Ton noch einmal und behält die Antwort, die sich wiederholt. Eine kurze Prüfung vorab stellt sicher, dass jeder Ton wirklich nur ein Ohr erreicht. Du kannst auch jede Tonhöhe selbst wiederholen oder ein Ohr überspringen (ein Ohrhörer): Dann gilt das Ergebnis des anderen Ohrs für beide.\n\nDer Klang wird dadurch nie dumpfer: Höhen werden nie abgesenkt, und der Bass bekommt nie mehr Anhebung als die Höhen. Die beiden Ohren können leicht unterschiedliche Kurven bekommen (höchstens 4 dB auseinander), ihr Gesamtpegel bleibt aber gleich, das Stereobild bleibt also stabil. Sie wird nur für diese Ausgabe gespeichert und misst Ohren und Kopfhörer zusammen. Ist AutoEQ an, übernimmt es den Kopfhörer-Anteil.\n\n**Geschmacksprofil:** ein paar Fragen, dann A/B-Vergleiche mit deiner eigenen Musik.\n\nDas ist eine Klangeinstellung, kein Hörtest, und sie sagt nichts medizinisch Gültiges über dein Gehör.</string>
     <string name="hp_sub_speaker">Nur für Kopfhörer</string>
     <string name="hp_sub_none">Stimm JadOO in etwa zwei Minuten auf jedes Ohr ab</string>
     <string name="hp_sub_on">Auf deine Ohren abgestimmt</string>
     <string name="hp_sub_off">Dein HearPrint ist gespeichert, aber aus</string>
     <string name="hp_strength">Stärke</string>
+    <string name="hp_compare">Halten zum Vergleichen</string>
+    <string name="hp_small_result">Dein Gehör ist nah am üblichen, deshalb ändert HearPrint nur wenig. Das ist ein gutes Ergebnis.</string>
     <string name="hp_retake">Hörtest wiederholen</string>
     <string name="hp_delete">Löschen</string>
     <string name="hp_delete_title">HearPrint löschen?</string>
@@ -78,4 +72,5 @@ Das ist eine Klangeinstellung, kein Hörtest, und sie sagt nichts medizinisch G�
     <string name="hp_output_changed_title">Ausgabe gewechselt</string>
     <string name="hp_output_changed_body">Der Ton ist auf eine andere Ausgabe gewechselt, deshalb wurde dieser Durchgang beendet. Es wurde nichts gespeichert. Starte erneut auf der Ausgabe, die du anpassen möchtest.</string>
     <string name="hp_output_changed_ok">OK</string>
+    <string name="hp_both_off">Beide ausschalten</string>
 </resources>

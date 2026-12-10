@@ -66,6 +66,22 @@ object HearPrint {
      */
     val MAX_BOOST_DB = floatArrayOf(2f, 2f, 6f, 6f, 6f, 6f, 6f, 6f, 6f, 5f, 4f)
 
+    /**
+     * Soft-detail lift (Bluetooth): on quiet passages a zone gets this much
+     * more than HearPrint's static lift, fading back to the static lift well
+     * before the loud moments (DspEngine.planBluetoothMbc). The hearing-aid
+     * idea behind it: soft sounds need the most help, loud ones the least.
+     * A share of the static curve, never a cut, capped.
+     */
+    const val SOFT_LIFT_SHARE = 0.5f
+    const val SOFT_LIFT_MAX_DB = 4f
+
+    fun softLift(curve: FloatArray): FloatArray =
+        FloatArray(curve.size) { (curve[it] * SOFT_LIFT_SHARE).coerceIn(0f, SOFT_LIFT_MAX_DB) }
+
+    /** Under this lift everywhere, the result is close to typical hearing: the screen says so. */
+    const val SMALL_RESULT_DB = 1.5f
+
     /** Largest cut, for regions this ear/headphone pair hears unusually well. Below [NO_CUT_FROM_HZ] only. */
     const val MAX_CUT_DB = 3f
 

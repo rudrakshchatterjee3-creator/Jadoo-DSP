@@ -61,7 +61,7 @@
     <string name="scr_ae_measured_by_lab">Mesuré par %1$s</string>
     <string name="scr_ae_hide_filters">Masquer les filtres</string>
     <string name="scr_ae_show_filters">Afficher les filtres</string>
-    <string name="scr_ae_replaces">Remplace le Parametric EQ pour %1$s. Les filtres très étroits sont lissés par le moteur à 15 bandes de JadOO.</string>
+    <string name="scr_ae_replaces">Remplace le Parametric EQ pour %1$s. Les filtres très étroits sont lissés par le moteur à bandes de JadOO (15 bandes, ou 27 avec l’égaliseur graphique avancé).</string>
     <string name="scr_ae_apply">Appliquer au Parametric EQ</string>
     <string name="scr_ae_back_to_search">Retour à la recherche</string>
     <string name="scr_chain_limited">Vue limitée</string>
@@ -129,7 +129,7 @@
     <string name="scr_onb_headline_4">Rien ne quitte\nle téléphone.</string>
     <string name="scr_onb_body_1">JadOO traite en direct le son de tout ce qui est lu – appli de musique, vidéo, jeux – directement sur le téléphone.</string>
     <string name="scr_onb_body_2">Choisir son modèle parmi plus de 8 000 mesures en laboratoire : JadOO corrige sa réponse vers une cible neutre.</string>
-    <string name="scr_onb_body_3">Un égaliseur graphique 15 bandes, 16 filtres paramétriques, Analog Bass, la chaleur des lampes et une scène plus large qui garde les voix centrées.</string>
+    <string name="scr_onb_body_3">Un égaliseur graphique 15 ou 27 bandes, 16 filtres paramétriques, Analog Bass, la chaleur des lampes et une scène plus large qui garde les voix centrées.</string>
     <string name="scr_onb_body_4">Pas de compte, pas de cloud, pas d’abonnement. Autoriser les notifications lorsqu’elles sont demandées : elles maintiennent le moteur actif.</string>
     <string name="scr_onb_skip">Passer</string>
     <string name="scr_onb_continue">Continuer</string>
@@ -159,4 +159,18 @@
     <string name="ill2_per_app">Chaque app garde son son</string>
     <string name="ill2_hp_tones">Niveau le plus faible entendu par hauteur</string>
     <string name="ill2_hp_lift">Environ la moitié de l’écart relevée</string>
+    <string name="scr_ae_import">Importer</string>
+    <string name="scr_ae_import_title">Importer un profil AutoEQ</string>
+    <string name="scr_ae_import_body">Collez le texte d’un ParametricEQ.txt d’AutoEQ, ou choisissez le fichier. Ses filtres remplacent la banque actuelle, comme un profil mesuré.</string>
+    <string name="scr_ae_import_choose">Choisir un fichier</string>
+    <string name="scr_ae_import_error">Aucun filtre trouvé dans ce texte. Collez un ParametricEQ.txt d’AutoEQ.</string>
+    <string name="scr_ae_import_read_failed">Impossible de lire ce fichier.</string>
+    <string name="scr_ae_import_name">Profil importé</string>
+    <string name="scr_peq_presets">Préréglages</string>
+    <string name="scr_peq_presets_empty">Aucun préréglage enregistré. Enregistrez la banque actuelle pour y revenir.</string>
+    <string name="scr_peq_preset_name">Nom du préréglage</string>
+    <string name="scr_peq_delete_preset_text">Supprimer le préréglage « %1$s » ? Action irréversible.</string>
+    <string name="scr_peq_enter_value">Saisir une valeur</string>
+    <string name="scr_peq_value_range">De %1$s à %2$s</string>
+    <string name="scr_peq_value_invalid">Saisissez un nombre dans cet intervalle.</string>
 </resources>

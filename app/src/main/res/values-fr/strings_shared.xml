@@ -13,6 +13,11 @@
 
     <string name="shr_import_title">Enregistrer le profil importé</string>
     <string name="shr_import_body">Donner un nom à ce profil importé. Il sera enregistré séparément : le profil actuel de l’appareil ne sera pas modifié.</string>
+    <string name="shr_restore_title">Importer une sauvegarde</string>
+    <string name="shr_restore_all_body">Cette sauvegarde contient tous vos réglages : chaque profil de casque, d’enceinte et de voiture, les profils par appli et enregistrés, les préréglages, l’apparence et la langue.</string>
+    <string name="shr_restore_all">Tout restaurer</string>
+    <string name="shr_restore_or_save">Ou gardez vos réglages actuels et enregistrez la sauvegarde comme un profil :</string>
+    <string name="shr_restore_done">Tous les réglages ont été restaurés</string>
     <string name="shr_import_name_label">Nom du profil</string>
     <string name="shr_import_name_empty">Saisir un nom</string>
     <string name="shr_import_name_exists">Ce nom existe déjà : en choisir un autre</string>

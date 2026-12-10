@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
@@ -73,18 +72,12 @@ import com.jadoo.amp.audio.ReferenceTrack
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.LibraryMusic
-import com.jadoo.amp.ai.AiReply
-import com.jadoo.amp.ai.JadooAi
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.jadoo.amp.ui.components.JadooScreenSurface
-import kotlinx.coroutines.launch
 import com.jadoo.amp.ui.components.GlassPinnedLayout
 import com.jadoo.amp.ui.components.GlassSection
 import com.jadoo.amp.ui.components.GlassTopBar
@@ -94,11 +87,14 @@ import com.jadoo.amp.ui.theme.JadooTheme
 import com.jadoo.amp.ui.theme.LocalUiStyle
 import com.jadoo.amp.ui.theme.UiStyle
 import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import java.util.Locale
 
 private enum class TpStep { Intro, Questions, Compare, Result }
 
-private const val QUESTION_COUNT = 7
+private const val QUESTION_COUNT = 6
 
 @Composable
 internal fun dimName(d: Dim) = stringResource(when (d) {
@@ -121,49 +117,18 @@ fun TasteScreen(ui: HearPrintUi, retakeIndex: Int? = null, onNavigateBack: () ->
     var step by remember { mutableStateOf(TpStep.Intro) }
     var question by remember { mutableIntStateOf(0) }
     var answers by remember { mutableStateOf(Taste.Answers()) }
-    var words by remember { mutableStateOf("") }
     var estimator by remember { mutableStateOf<Taste.Estimator?>(null) }
     var comparison by remember { mutableStateOf<Taste.Comparison?>(null) }
     var result by remember { mutableStateOf<Taste.Profile?>(null) }
     var askStop by remember { mutableStateOf(false) }
-    var reading by remember { mutableStateOf<AiReply.Interpretation?>(null) }
-    var readFor by remember { mutableStateOf("") }
-    var readingBusy by remember { mutableStateOf(false) }
-    var readFailed by remember { mutableStateOf(false) }
-    var showAi by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val aiState by JadooAi.state.collectAsState()
-    LaunchedEffect(Unit) { JadooAi.refresh(context) }
 
     val reference = remember { ReferenceTrack(context.applicationContext) }
     val hasReference = remember { ReferenceTrack.assetName(context) != null }
     var useReference by remember { mutableStateOf(hasReference) }
     var referencePlaying by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) { onDispose { ui.onTastePreview(null); JadooAi.release(); reference.stop() } }
-
-    fun understand(then: (() -> Unit)? = null) {
-        if (readingBusy) return
-        val text = words
-        readingBusy = true; readFailed = false
-        scope.launch {
-            val r = JadooAi.interpret(context, text)
-            reading = r; readFor = text; readFailed = r == null
-            readingBusy = false
-            then?.invoke()
-        }
-    }
-
-    if (showAi) {
-        Dialog(onDismissRequest = { showAi = false },
-               properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            JadooScreenSurface(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-                               color = MaterialTheme.colorScheme.surface) {
-                JadooAiScreen(onClose = { showAi = false })
-            }
-        }
-    }
+    DisposableEffect(Unit) { onDispose { ui.onTastePreview(null); reference.stop() } }
 
     val inProgress = step == TpStep.Questions || step == TpStep.Compare
     val close: () -> Unit = { if (inProgress) askStop = true else onNavigateBack() }
@@ -194,8 +159,7 @@ fun TasteScreen(ui: HearPrintUi, retakeIndex: Int? = null, onNavigateBack: () ->
     }
 
     fun startComparing() {
-        val nudges = reading?.takeIf { readFor == words }?.deltasDb ?: FloatArray(Taste.DIMS.size)
-        val prior = Taste.prior(answers.copy(wordsDb = nudges))
+        val prior = Taste.prior(answers)
         val est = Taste.Estimator(prior.first, prior.second)
         estimator = est
         comparison = est.next()
@@ -231,19 +195,10 @@ fun TasteScreen(ui: HearPrintUi, retakeIndex: Int? = null, onNavigateBack: () ->
                             question = 0; step = TpStep.Questions
                         }
                         TpStep.Questions -> QuestionStep(
-                            index = question, answers = answers, words = words,
-                            onAnswers = { answers = it }, onWords = { words = it },
+                            index = question, answers = answers,
+                            onAnswers = { answers = it },
                             onBack = { if (question > 0) question-- },
-                            onNext = {
-                                when {
-                                    question < QUESTION_COUNT - 1 -> question++
-                                    words.isNotBlank() && aiState == JadooAi.State.Installed && readFor != words -> understand { startComparing() }
-                                    else -> startComparing()
-                                }
-                            },
-                            ai = AiBoxState(aiState, reading?.takeIf { readFor == words }, readingBusy, readFailed && readFor == words),
-                            onUnderstand = { understand() },
-                            onGetAi = { showAi = true }
+                            onNext = { if (question < QUESTION_COUNT - 1) question++ else startComparing() }
                         )
                         TpStep.Compare -> comparison?.let { c ->
                             CompareStep(c, estimator!!, ui,
@@ -283,7 +238,14 @@ fun TasteScreen(ui: HearPrintUi, retakeIndex: Int? = null, onNavigateBack: () ->
 @Composable
 private fun MusicStatus(isMusicPlaying: () -> Boolean) {
     var playing by remember { mutableStateOf(isMusicPlaying()) }
-    LaunchedEffect(Unit) { while (true) { playing = isMusicPlaying(); delay(1500) } }
+    // Poll only while the screen is visible: a composable stays composed while the
+    // activity sits in the background, and that poll would keep running there.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { playing = isMusicPlaying(); delay(1500) }
+        }
+    }
     val tint = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
     Row(
         Modifier.padding(top = 16.dp).clip(CircleShape).background(tint.copy(alpha = 0.12f))
@@ -306,7 +268,13 @@ private fun TasteIntro(
     onStart: () -> Unit
 ) {
     StepLayout(footer = { PrimaryButton(stringResource(R.string.tp_start), onClick = onStart) }) {
-        Hero(Icons.Default.AutoAwesome, pulsing = true)
+        com.jadoo.amp.ui.components.PhotoBanner(
+            R.drawable.photo_hero_taste,
+            modifier = Modifier.fillMaxWidth().height(200.dp),
+            shape = com.jadoo.amp.ui.theme.JadooTheme.shapes.card,
+            scrim = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
+            scrimFrom = 0.4f
+        )
         Headline(stringResource(R.string.tp_intro_headline))
         Body(stringResource(R.string.tp_intro_body))
         Spacer(Modifier.height(16.dp))
@@ -335,7 +303,7 @@ private fun SourceCard(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
         if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         JadooTheme.motion.fastSpec(), label = "tp_source")
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(bg)
+        Modifier.fillMaxWidth().clip(JadooTheme.shapes.card).background(bg)
             .semantics { role = Role.RadioButton; this.selected = selected }
             .clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -371,14 +339,9 @@ private fun <T> Chips(options: List<Pair<T, Int>>, isSelected: (T) -> Boolean, o
 private fun QuestionStep(
     index: Int,
     answers: Taste.Answers,
-    words: String,
     onAnswers: (Taste.Answers) -> Unit,
-    onWords: (String) -> Unit,
     onBack: () -> Unit,
-    onNext: () -> Unit,
-    ai: AiBoxState,
-    onUnderstand: () -> Unit,
-    onGetAi: () -> Unit
+    onNext: () -> Unit
 ) {
     val answered = when (index) {
         0 -> answers.genres.isNotEmpty()
@@ -386,11 +349,10 @@ private fun QuestionStep(
         2 -> answers.bass != null
         3 -> answers.vocals != null
         4 -> answers.treble != null
-        5 -> answers.volume != null
-        else -> words.isNotBlank()
+        else -> answers.volume != null
     }
     StepLayout(centered = false, footer = {
-        PrimaryButton(stringResource(if (answered) R.string.tp_next else R.string.tp_skip), enabled = !ai.busy, onClick = onNext)
+        PrimaryButton(stringResource(if (answered) R.string.tp_next else R.string.tp_skip), onClick = onNext)
         if (index > 0) TextButton(onClick = onBack, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
             Text(stringResource(R.string.tp_back))
         }
@@ -405,8 +367,7 @@ private fun QuestionStep(
             2 -> R.string.tp_q_bass to null
             3 -> R.string.tp_q_vocal to null
             4 -> R.string.tp_q_treble to null
-            5 -> R.string.tp_q_volume to null
-            else -> R.string.tp_q_words to R.string.tp_words_optional
+            else -> R.string.tp_q_volume to null
         }
         Headline(stringResource(title))
         hint?.let { Body(stringResource(it)) }
@@ -428,100 +389,14 @@ private fun QuestionStep(
             2 -> Chips(levels(R.string.tp_bass_light, R.string.tp_bass_strong), { it == answers.bass }) { onAnswers(answers.copy(bass = it)) }
             3 -> Chips(levels(R.string.tp_vocal_smooth, R.string.tp_vocal_forward), { it == answers.vocals }) { onAnswers(answers.copy(vocals = it)) }
             4 -> Chips(levels(R.string.tp_treble_soft, R.string.tp_treble_bright), { it == answers.treble }) { onAnswers(answers.copy(treble = it)) }
-            5 -> Chips(listOf(Taste.Volume.Quiet to R.string.tp_vol_quiet, Taste.Volume.Medium to R.string.tp_vol_medium,
+            else -> Chips(listOf(Taste.Volume.Quiet to R.string.tp_vol_quiet, Taste.Volume.Medium to R.string.tp_vol_medium,
                 Taste.Volume.Loud to R.string.tp_vol_loud), { it == answers.volume }) { onAnswers(answers.copy(volume = it)) }
-            else -> WordsBox(words, onWords, ai, onUnderstand, onGetAi)
         }
     }
 }
 
 private fun levels(low: Int, high: Int) = listOf(
     Taste.Level.Low to low, Taste.Level.Natural to R.string.tp_natural, Taste.Level.High to high)
-
-/** What the words question needs to know about JadOO AI. */
-internal data class AiBoxState(
-    val state: JadooAi.State,
-    val reading: AiReply.Interpretation?,
-    val busy: Boolean,
-    val failed: Boolean
-)
-
-/**
- * The free-text question. With JadOO AI installed the user writes anything
- * (their day, their music, what bothers them) and the model reads it; without
- * it, an invitation to install it. Either way the A/B choices decide.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WordsBox(words: String, onWords: (String) -> Unit, ai: AiBoxState, onUnderstand: () -> Unit, onGetAi: () -> Unit) {
-    if (ai.state != JadooAi.State.Installed) {
-        Column(
-            Modifier.fillMaxWidth().padding(top = 24.dp).clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
-            Text(stringResource(R.string.ai_invite_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                 textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
-            Text(stringResource(if (ai.state == JadooAi.State.Unsupported) R.string.ai_unsupported else R.string.ai_invite_body),
-                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                 textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-            if (ai.state != JadooAi.State.Unsupported) {
-                Spacer(Modifier.height(16.dp))
-                PrimaryButton(stringResource(if (ai.state is JadooAi.State.Downloading || ai.state == JadooAi.State.Checking)
-                    R.string.ai_invite_progress else R.string.ai_invite_button), onClick = onGetAi)
-            }
-        }
-        return
-    }
-    OutlinedTextField(
-        value = words, onValueChange = { if (it.length <= AiReply.MAX_INPUT_CHARS) onWords(it) },
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 140.dp),
-        placeholder = { Text(stringResource(R.string.ai_words_hint)) },
-        shape = RoundedCornerShape(20.dp)
-    )
-    when {
-        ai.busy -> Row(Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                       verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.ai_reading), style = MaterialTheme.typography.labelLarge)
-        }
-        ai.reading != null -> {
-            if (ai.reading.summary.isNotBlank()) {
-                Text("\u201C" + ai.reading.summary + "\u201D", style = MaterialTheme.typography.bodyLarge,
-                     textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
-            }
-            FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ai.reading.understood.forEach { (d, dir) ->
-                    Text(dimName(d) + if (dir > 0) " \u2191" else " \u2193", style = MaterialTheme.typography.labelLarge,
-                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                         modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
-                             .padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-            }
-            if (ai.reading.stereo) Note(Icons.Default.Info, stringResource(R.string.tp_words_stereo), warn = false)
-            TextButton(onClick = onUnderstand, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.ai_read_again))
-            }
-        }
-        ai.failed -> {
-            Note(Icons.Default.Info, stringResource(R.string.ai_read_failed), warn = true)
-            TextButton(onClick = onUnderstand, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.ai_read_again))
-            }
-        }
-        words.isNotBlank() -> TextButton(onClick = onUnderstand, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
-            Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.ai_understand))
-        }
-    }
-}
 
 /**
  * One A/B choice. A plays as soon as the question appears; both must be
@@ -590,7 +465,7 @@ private fun SideTile(label: String, active: Boolean, modifier: Modifier, onClick
     val scale by animateFloatAsState(if (active) 1f else 0.94f, motion.expressive, label = "tp_tile_scale")
     val playing = stringResource(R.string.tp_playing)
     Box(
-        modifier.heightIn(min = 160.dp).scale(scale).clip(RoundedCornerShape(32.dp)).background(fill)
+        modifier.heightIn(min = 160.dp).scale(scale).clip(JadooTheme.shapes.sheet).background(fill)
             .semantics { role = Role.Tab; selected = active }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -637,22 +512,8 @@ private fun TasteResult(
         OutlinedTextField(
             value = name, onValueChange = { if (it.length <= Taste.MAX_NAME) name = it },
             label = { Text(stringResource(R.string.tp_name_label)) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(20.dp)
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = JadooTheme.shapes.inner
         )
     }
 }
 
-/** The four dimensions as pills: "Bass +3.5 dB". */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun TasteSummary(r: Taste.Profile, modifier: Modifier = Modifier) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Taste.DIMS.forEach { d ->
-            Text(stringResource(R.string.tp_value, dimName(d), signedDb(r[d])), style = MaterialTheme.typography.labelLarge,
-                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                 modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
-                     .padding(horizontal = 14.dp, vertical = 8.dp))
-        }
-    }
-}

@@ -135,7 +135,11 @@ class HearPrintUi(
     /** The output the sound goes to; a test or A/B stops when it changes. */
     val outputKey: String = "",
     /** HearPrint's left minus right, per band; see [HearPrint.Curves]. */
-    val earDiff: FloatArray = FloatArray(com.jadoo.amp.audio.EqBands.count)
+    val earDiff: FloatArray = FloatArray(com.jadoo.amp.audio.EqBands.count),
+    /** Hearing and taste both off, in one step. */
+    val onDisableBoth: () -> Unit = {},
+    /** True while the user holds Compare: HearPrint is left out for that moment. */
+    val onCompare: (Boolean) -> Unit = {}
 ) {
     val taste: com.jadoo.amp.audio.Taste.Profile? get() = tasteLibrary.current
 
@@ -574,7 +578,14 @@ private fun IntroStep(onSpeaker: Boolean, onStart: () -> Unit) {
              color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
              modifier = Modifier.padding(top = 12.dp))
     }) {
-        Hero(Icons.Default.Hearing, pulsing = false)
+        com.jadoo.amp.ui.components.PhotoBanner(
+            R.drawable.photo_hero_hearprint,
+            modifier = Modifier.fillMaxWidth().height(210.dp),
+            shape = com.jadoo.amp.ui.theme.JadooTheme.shapes.card,
+            scrim = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
+            scrimFrom = 0.4f,
+            alignment = Alignment.BottomCenter
+        )
         Headline(stringResource(R.string.hp_intro_headline))
         Body(stringResource(R.string.hp_intro_body))
         Spacer(Modifier.height(24.dp))
@@ -669,7 +680,7 @@ private fun VolumeStep(onDone: () -> Unit) {
 internal fun Note(icon: ImageVector, text: String, warn: Boolean) {
     val tint = if (warn) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(JadooTheme.shapes.inner)
             .background(tint.copy(alpha = 0.10f)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -773,10 +784,10 @@ fun HearPrintChart(curve: FloatArray, modifier: Modifier = Modifier, other: Floa
         to = target
         if (motion.enabled) {
             morph.snapTo(0f)
-            morph.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 160f))
+            morph.animateTo(1f, motion.curve)
         } else morph.snapTo(1f)
     }
-    LaunchedEffect(Unit) { if (motion.enabled) reveal.animateTo(1f, tween(900)) }
+    LaunchedEffect(Unit) { if (motion.enabled) reveal.animateTo(1f, motion.drawIn) }
 
     val second = other?.takeIf { it.size == n }
     val secondColor = MaterialTheme.colorScheme.tertiary

@@ -24,7 +24,7 @@ below are the non-negotiable part.
 7. **The home-screen curve is read back from the engine** (`DspEngine.staticResponseDb`). A change that doesn't show there isn't reaching the engine.
 8. **Text must match the DSP** — help sheets, subtitles, README.
 9. **Voicing changes need the user's ears.** Moving bins, cutoffs, band order or frame size re-voices features: say so, list what to A/B, never claim "sounds better" untested.
-10. **Known open item (wired and speaker only; Bluetooth's plan has no such layout):** Analog Bass + DBFB together produce an out-of-order MBC layout (see `planMbc` header and the SOP). Don't "fix" it as a refactor; it needs a merged layout re-voiced by ear, with the user.
+10. **Known layout, accepted by ear (wired and speaker only; Bluetooth's plan has no such layout):** Analog Bass + DBFB together produce an out-of-order MBC layout (see `planMbc` header and the SOP). The user approved how it sounds on 2026-12-09; an earlier merged-layout fix sounded worse. Don't "fix" it; change it only if the user asks, and re-voice it with them.
 
 ## Workflow rules
 

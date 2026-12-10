@@ -96,6 +96,15 @@ fun resolveGlassRendering(
     else -> GlassRendering.Scrim
 }
 
+/**
+ * Low-power mode turns every glass effect off: Opaque is the flat tier with no
+ * blur, no lens shader, no blurred shadow, no window blur-behind and no press
+ * squeeze. (Scrim was tried first: it still looked like glass, translucent with
+ * shadows, so low-power mode looked unchanged.)
+ */
+fun glassUnderPowerSave(rendering: GlassRendering, powerSave: Boolean): GlassRendering =
+    if (powerSave) GlassRendering.Opaque else rendering
+
 /** False in Opaque: then no blur, shader or blurred shadow is drawn at all. */
 fun GlassRendering.drawsEffects(): Boolean = this != GlassRendering.Opaque
 

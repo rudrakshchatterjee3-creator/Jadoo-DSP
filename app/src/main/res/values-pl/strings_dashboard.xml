@@ -49,8 +49,6 @@
     <string name="dash_not_now">Nie teraz</string>
     <string name="dash_open_settings">Otwórz ustawienia</string>
     <string name="dash_dev_options_toast">Dotknij 7 razy „Numer kompilacji”, aby odblokować opcje programisty, a potem wróć</string>
-    <string name="dash_geq_sub_on">15 pasm · dotknij wykresu, aby powiększyć</string>
-    <string name="dash_geq_sub_off">15-pasmowy equalizer</string>
     <string name="dash_peq_sub">16 filtrów z Q i typami filtrów</string>
     <string name="dash_edit_filters">Edytuj filtry</string>
     <string name="dash_search_headphones">Przeszukaj ponad 8000 pomierzonych słuchawek</string>
@@ -103,12 +101,8 @@
     <string name="dash_dt_over_ear">Słuchawki wokółuszne</string>
     <string name="dash_dt_compact_speaker">Głośnik kompaktowy</string>
     <string name="dash_dt_home_speaker">Głośnik domowy</string>
-    <string name="dash_eq_title">15-pasmowy EQ</string>
-    <string name="dash_eq_subtitle">Zapisuj i wczytuj własne krzywe</string>
-    <string name="dash_eq_close">Zamknij edytor EQ</string>
     <string name="dash_overwrite_named">Nadpisz „%1$s”</string>
     <string name="dash_eq_reset_flat_paren">Resetuj (płaska)</string>
-    <string name="dash_eq_reset_flat">Wyzeruj (płaska krzywa)</string>
     <string name="dash_eq_overwrite_current">Nadpisz bieżącym EQ</string>
     <string name="dash_eq_save_current">Zapisz bieżący</string>
     <string name="dash_preset_acoustic">Akustyczny</string>
@@ -148,6 +142,9 @@
     <string name="dash_import_settings_sub">Przywróć z pliku kopii zapasowej</string>
     <string name="dash_send_diagnostics">Wyślij diagnostykę</string>
     <string name="dash_send_diagnostics_sub">Przejrzyj raport z logów i ustawień i udostępnij go tylko wtedy, gdy zechcesz</string>
+    <string name="dash_group_support">Wsparcie</string>
+    <string name="dash_donate">Wesprzyj</string>
+    <string name="dash_donate_sub">Wesprzyj rozwój na Ko-fi. Otwiera się w przeglądarce.</string>
     <string name="dash_diag_text">Wersja urządzenia i aplikacji, bieżące ustawienia, ostatni błąd (jeśli wystąpił) i ostatnie logi JadOO. Bez dźwięku, nazw utworów i danych osobowych. Nic nie jest wysyłane, dopóki nie dotkniesz „Udostępnij”.</string>
     <string name="dash_diag_error">Nie udało się utworzyć raportu: %1$s</string>
     <string name="dash_collecting">Zbieranie danych…</string>
@@ -159,71 +156,20 @@
     <string name="dash_help_dump_title">Uprawnienie DUMP</string>
     <string name="dash_help_per_app_title">Profile dla aplikacji</string>
     <string name="dash_help_gs_title">Precyzyjne zarządzanie poziomem</string>
-    <string name="dash_help_hires_body">Więcej powietrza i blasku na górze, bez ruszania korektora.
-
-Powyżej 5 kHz podbicie idzie schodkami: najpierw około +2,5 dB, a powyżej 14,5 kHz do +5,5 dB. Rozjaśnia to, co już jest w nagraniu. Nie odzyska szczegółów, które skompresowany plik już stracił.</string>
-    <string name="dash_help_dbfb_body">Dodaje basowi wagi i uderzenia poniżej około 260 Hz.
-
-• **Normal** – delikatne podbicie
-• **High** – głębiej i mocniej</string>
-    <string name="dash_help_hdr_body">Oddaje trochę przestrzeni mocno skompresowanej muzyce.
-
-• **Pure** – prawie przezroczysty. Limiter łapie tylko szczyty.
-• **Restoration** – obniża jeszcze najcichsze fragmenty, więc ciche i głośne są bardziej od siebie oddalone.</string>
-    <string name="dash_help_analog_bass_body">Bas w kolorze dawnego sprzętu: kompresja w niskich tonach i korekta w stylu Pultec. Kopiuje brzmienie tych urządzeń, a nie ich obwód.
-
-• **Drive** – mocniej ściska bas, dla gęstszego dołu
-• **Warmth** – dodaje ciała
-• **Drift** – jak luźno kompresja się włącza
-• **Pultec** – podbicie basu z wcięciem tuż nad nim</string>
-    <string name="dash_help_surround_body">Poszerza obraz stereo samą korektą. Wokal zostaje na środku.
-
-• **Traditional** – trochę szerzej
-• **Front Stage** – przysuwa głos do przodu, jak kolumny przed tobą
-• **Ultra Wide** – najbardziej przestrzennie</string>
-    <string name="dash_help_dump_body">Opcjonalne. Pomaga JadOO znaleźć sesję audio aplikacji, która gra, gdy zwykłe wyszukiwanie Androida jej nie złapie.
-
-Nadaj raz, z komputera:
-
-**adb shell pm grant com.jadoo.amp android.permission.DUMP**</string>
+    <string name="dash_help_hires_body">Więcej powietrza i blasku na górze, bez ruszania korektora.\n\nPowyżej 5 kHz podbicie idzie schodkami: najpierw około +2,5 dB, a powyżej 14,5 kHz do +5,5 dB. Rozjaśnia to, co już jest w nagraniu. Nie odzyska szczegółów, które skompresowany plik już stracił.</string>
+    <string name="dash_help_dbfb_body">Dodaje basowi wagi i uderzenia poniżej około 260 Hz.\n\n• **Normal** – delikatne podbicie\n• **High** – głębiej i mocniej</string>
+    <string name="dash_help_hdr_body">Oddaje trochę przestrzeni mocno skompresowanej muzyce.\n\n• **Pure** – prawie przezroczysty. Limiter łapie tylko szczyty.\n• **Restoration** – obniża jeszcze najcichsze fragmenty, więc ciche i głośne są bardziej od siebie oddalone.</string>
+    <string name="dash_help_analog_bass_body">Bas w kolorze dawnego sprzętu: kompresja w niskich tonach i korekta w stylu Pultec. Kopiuje brzmienie tych urządzeń, a nie ich obwód.\n\n• **Drive** – mocniej ściska bas, dla gęstszego dołu\n• **Warmth** – dodaje ciała\n• **Drift** – jak luźno kompresja się włącza\n• **Pultec** – podbicie basu z wcięciem tuż nad nim</string>
+    <string name="dash_help_surround_body">Poszerza obraz stereo samą korektą. Wokal zostaje na środku.\n\n• **Traditional** – trochę szerzej\n• **Front Stage** – przysuwa głos do przodu, jak kolumny przed tobą\n• **Ultra Wide** – najbardziej przestrzennie</string>
+    <string name="dash_help_dump_body">Opcjonalne. Pomaga JadOO znaleźć sesję audio aplikacji, która gra, gdy zwykłe wyszukiwanie Androida jej nie złapie.\n\nNadaj raz, z komputera:\n\n**adb shell pm grant com.jadoo.amp android.permission.DUMP**</string>
     <string name="dash_help_tube_body">Ciepły charakter lampowego wzmacniacza, dobry dla cienkich albo klinicznie brzmiących nagrań. To tylko barwa: miękki dół i łagodniejsza góra. Prawdziwe nasycenie lampy na Androidzie nie jest możliwe, to najbliższe, co się da zrobić.</string>
-    <string name="dash_help_mobile_bass_body">Sprawia, że mały głośnik telefonu brzmi pełniej. Nie zejdzie naprawdę nisko, więc podbija dźwięki tuż powyżej tego, co potrafi odtworzyć.
-
-Pojawia się tylko wtedy, gdy dźwięk idzie przez głośnik telefonu.</string>
-    <string name="dash_help_exciter_body">Dodaje obecności i czytelności w zakresie 2–8 kHz, gdzie siedzą głosy i ataki.
-
-To łagodne podbicie, nie nowe harmoniczne. Mocno podkręcone na jasnych nagraniach potrafi zrobić się ostre. Działa na każdym wyjściu.</string>
-    <string name="dash_help_peq_body">Do 16 filtrów oprócz korektora graficznego.
-
-Silnik przepuszcza je przez te same 15 pasm co korektor graficzny, więc wąskie filtry wychodzą szersze, niż ustawiłeś. Krzywa na ekranie głównym pokazuje, co naprawdę działa.</string>
-    <string name="dash_help_sbc_body">Dwie wersje dla Bluetooth SBC. Wybierz tę, która brzmi lepiej.
-
-• **Classic** – jaśniej i otwarciej
-• **New** – przygotowuje sygnał przed kodekiem, dla gładszych talerzy i mniej wodnistego syku
-
-SBC dzieli bity według głośności i robi to co 3 ms. New zabiera najwyższą górę, gdzie bity są drogie i słabo słyszalne, i stabilizuje wysokie tony, żeby się nie rozsypywały.
-
-Tylko dla SBC. Jeśli twoje słuchawki obsługują LDAC, LHDC albo aptX HD, użyj lepiej jednego z nich.</string>
-    <string name="dash_help_loudness_body">Ciche granie traci bas i górę, bo tak działa słuch. Ta funkcja dodaje je z powrotem, gdy ściszasz, żeby balans został ten sam.
-
-## Poziom odniesienia
-Jak głośno twój sprzęt gra na pełnej głośności. Ustaw na ucho, na nagraniu, które znasz.
-
-## Ilość
-Jak mocno korygować. Zmniejsz, jeśli pełna siła to za dużo.</string>
-    <string name="dash_help_per_app_body">Każda aplikacja dostaje własne ustawienia, włączane, gdy tylko zacznie grać. Na przykład lekko podbite brzmienie dla podcastów i pełna krzywa dla muzyki.
-
-Zapisywane osobno dla aplikacji i wyjścia.</string>
-    <string name="dash_help_gs_body">Wzmocnienia potrzebują zapasu nad głośnymi nagraniami, bo inaczej przesterowują.
-
-## Włączone (zalecane)
-Na kablu i głośniku wejście jest ściszane tylko tyle, by utwór brzmiał tak samo głośno jak bez efektów. Na Bluetooth wzmocnienia cofają się tylko na najgłośniejszych fragmentach, nic nie jest ściszane.
-
-## Utrzymaj pełną głośność
-Tylko kabel, DAC i głośnik. Efekty przy pełnej głośności nie ściszają już brzmienia, ale głośne utwory mogą przesterować. Bluetooth nie jest objęty.
-
-## Wyłączone
-Bez ochrony. Głośne utwory mogą przesterować przy kilku wzmocnieniach. Przydatne tylko do porównania ze starszymi wersjami.</string>
+    <string name="dash_help_mobile_bass_body">Sprawia, że mały głośnik telefonu brzmi pełniej. Nie zejdzie naprawdę nisko, więc podbija dźwięki tuż powyżej tego, co potrafi odtworzyć.\n\nPojawia się tylko wtedy, gdy dźwięk idzie przez głośnik telefonu.</string>
+    <string name="dash_help_exciter_body">Dodaje obecności i czytelności w zakresie 2–8 kHz, gdzie siedzą głosy i ataki.\n\nTo łagodne podbicie, nie nowe harmoniczne. Mocno podkręcone na jasnych nagraniach potrafi zrobić się ostre. Działa na każdym wyjściu.</string>
+    <string name="dash_help_peq_body">Do 16 filtrów oprócz korektora graficznego.\n\nSilnik przepuszcza je przez te same pasma co korektor graficzny (15 lub 27 w trybie zaawansowanym), więc wąskie filtry wychodzą szersze, niż ustawiłeś. Krzywa na ekranie głównym pokazuje, co naprawdę działa.</string>
+    <string name="dash_help_sbc_body">Dwie wersje dla Bluetooth SBC. Wybierz tę, która brzmi lepiej.\n\n• **Classic** – jaśniej i otwarciej\n• **New** – przygotowuje sygnał przed kodekiem, dla gładszych talerzy i mniej wodnistego syku\n\nSBC dzieli bity według głośności i robi to co 3 ms. New zabiera najwyższą górę, gdzie bity są drogie i słabo słyszalne, i stabilizuje wysokie tony, żeby się nie rozsypywały.\n\nTylko dla SBC. Jeśli twoje słuchawki obsługują LDAC, LHDC albo aptX HD, użyj lepiej jednego z nich.</string>
+    <string name="dash_help_loudness_body">Ciche granie traci bas i górę, bo tak działa słuch. Ta funkcja dodaje je z powrotem, gdy ściszasz, żeby balans został ten sam.\n\n## Poziom odniesienia\nJak głośno twój sprzęt gra na pełnej głośności. Ustaw na ucho, na nagraniu, które znasz.\n\n## Ilość\nJak mocno korygować. Zmniejsz, jeśli pełna siła to za dużo.</string>
+    <string name="dash_help_per_app_body">Każda aplikacja dostaje własne ustawienia, włączane, gdy tylko zacznie grać. Na przykład lekko podbite brzmienie dla podcastów i pełna krzywa dla muzyki.\n\nZapisywane osobno dla aplikacji i wyjścia.</string>
+    <string name="dash_help_gs_body">Wzmocnienia potrzebują zapasu nad głośnymi nagraniami, bo inaczej przesterowują.\n\n## Włączone (zalecane)\nNa kablu i głośniku JadOO robi dokładnie tyle zapasu, ile potrzebują wzmocnienia. Na Bluetooth wzmocnienia cofają się tylko na najgłośniejszych fragmentach.\n\n## Utrzymaj pełną głośność\nTylko kabel, DAC i głośnik. Efekty przy pełnej głośności nie ściszają już brzmienia, ale głośne utwory mogą przesterować. Bluetooth nie jest objęty.\n\n## Wyłączone\nStarsze działanie, do porównania. Głośne utwory mogą przesterować przy kilku wzmocnieniach.</string>
     <plurals name="dash_features_on">
         <item quantity="one">%1$d funkcja</item>
         <item quantity="few">%1$d funkcje</item>

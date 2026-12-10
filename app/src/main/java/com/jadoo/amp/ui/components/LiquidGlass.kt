@@ -1065,7 +1065,7 @@ fun GlassSection(modifier: Modifier = Modifier, content: @Composable ColumnScope
         Column(modifier, content = content)
         return
     }
-    JadooSurface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+    JadooSurface(modifier.fillMaxWidth(), shape = JadooTheme.shapes.card,
                  color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), content = content)
     }

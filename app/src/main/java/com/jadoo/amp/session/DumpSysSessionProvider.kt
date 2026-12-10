@@ -5,6 +5,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
+/**
+ * True for shared Android ids that own system sounds ("android.uid.systemui",
+ * "android", System UI). They are not apps a user would recognise, so screens
+ * and the notification show "System audio" instead of the raw id.
+ */
+fun isSystemAudioId(pkg: String?): Boolean =
+    pkg != null && (pkg.startsWith("android.uid.") || pkg == "android" || pkg == "com.android.systemui")
+
 class DumpSysSessionProvider : AudioSessionProvider {
 
     override suspend fun getActiveSessionId(): SessionInfo? = withContext(Dispatchers.IO) {
@@ -72,7 +80,8 @@ class DumpSysSessionProvider : AudioSessionProvider {
      * package:
      *   session  cnt     pid    uid  name
      *      6641    1   30808  10469  com.spotify.music
-     * Returns the first entry that isn't our own session.
+     * Returns the first entry that isn't our own session. A shared system id
+     * (see [isSystemAudioId]) is returned as is and shown as "System audio".
      */
     internal fun parseGlobalSessionRefs(output: String): SessionInfo? {
         val rowRegex = Regex("""^\s*(\d+)\s+\d+\s+\d+\s+\d+\s+(\S+)\s*$""")

@@ -59,7 +59,7 @@
     <string name="scr_ae_measured_by_lab">Gemessen von %1$s</string>
     <string name="scr_ae_hide_filters">Filter ausblenden</string>
     <string name="scr_ae_show_filters">Filter anzeigen</string>
-    <string name="scr_ae_replaces">Ersetzt den Parametric EQ für %1$s. Sehr schmale Filter werden von der 15-Band-Engine von JadOO geglättet.</string>
+    <string name="scr_ae_replaces">Ersetzt den Parametric EQ für %1$s. Sehr schmale Filter werden von der Band-Engine von JadOO geglättet (15 Bänder, oder 27 mit dem erweiterten Grafik-EQ).</string>
     <string name="scr_ae_apply">Auf Parametric EQ anwenden</string>
     <string name="scr_ae_back_to_search">Zurück zur Suche</string>
     <string name="scr_chain_limited">Eingeschränkte Ansicht</string>
@@ -126,7 +126,7 @@
     <string name="scr_onb_headline_4">Nichts verlässt\ndein Handy.</string>
     <string name="scr_onb_body_1">JadOO verbessert den Klang von allem, was gerade läuft – Musik-App, Video, Spiele – live direkt auf dem Handy.</string>
     <string name="scr_onb_body_2">Wähle dein Modell aus über 8.000 Labormessungen, und JadOO korrigiert seinen Frequenzgang in Richtung eines neutralen Ziels.</string>
-    <string name="scr_onb_body_3">Ein grafischer 15-Band-EQ, 16 parametrische Filter, Analog Bass, Röhrenwärme und eine breitere Bühne, die Stimmen in der Mitte hält.</string>
+    <string name="scr_onb_body_3">Ein grafischer EQ mit 15 oder 27 Bändern, 16 parametrische Filter, Analog Bass, Röhrenwärme und eine breitere Bühne, die Stimmen in der Mitte hält.</string>
     <string name="scr_onb_body_4">Kein Konto, keine Cloud, kein Abo. Erlaube Benachrichtigungen, wenn danach gefragt wird – sie halten die Engine am Laufen.</string>
     <string name="scr_onb_skip">Überspringen</string>
     <string name="scr_onb_continue">Weiter</string>
@@ -156,4 +156,18 @@
     <string name="ill2_per_app">Jede App behält ihren Klang</string>
     <string name="ill2_hp_tones">Leisester gehörter Pegel je Tonhöhe</string>
     <string name="ill2_hp_lift">Etwa die Hälfte des Unterschieds angehoben</string>
+    <string name="scr_ae_import">Importieren</string>
+    <string name="scr_ae_import_title">AutoEQ-Profil importieren</string>
+    <string name="scr_ae_import_body">Füge den Text einer ParametricEQ.txt von AutoEQ ein oder wähle die Datei. Ihre Filter ersetzen die aktuelle Bank, wie ein gemessenes Profil.</string>
+    <string name="scr_ae_import_choose">Datei wählen</string>
+    <string name="scr_ae_import_error">In diesem Text wurden keine Filter gefunden. Füge eine ParametricEQ.txt von AutoEQ ein.</string>
+    <string name="scr_ae_import_read_failed">Die Datei konnte nicht gelesen werden.</string>
+    <string name="scr_ae_import_name">Importiertes Profil</string>
+    <string name="scr_peq_presets">Presets</string>
+    <string name="scr_peq_presets_empty">Noch keine gespeicherten Presets. Speichere die aktuelle Bank, um darauf zurückzukommen.</string>
+    <string name="scr_peq_preset_name">Preset-Name</string>
+    <string name="scr_peq_delete_preset_text">Das Preset „%1$s“ löschen? Das kann nicht rückgängig gemacht werden.</string>
+    <string name="scr_peq_enter_value">Wert eingeben</string>
+    <string name="scr_peq_value_range">Von %1$s bis %2$s</string>
+    <string name="scr_peq_value_invalid">Gib eine Zahl im gültigen Bereich ein.</string>
 </resources>

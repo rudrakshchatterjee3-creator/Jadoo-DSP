@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="shortcut_bg">#FFE8DEF8</color>
+    <color name="shortcut_fg">#FF4A3B6B</color>
+</resources>

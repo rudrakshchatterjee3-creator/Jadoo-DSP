@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geq_mode_standard">标准 · 15</string>
+    <string name="geq_mode_advanced">高级 · 27</string>
+    <string name="geq_sub_standard">15 个频段，每段约 2/3 倍频程</string>
+    <string name="geq_sub_advanced">27 个频段，125 Hz 以上为 1/3 倍频程</string>
+    <string name="geq_graph_hint">横向滑动可绘制曲线。上下拖动可调整单个频段。双击频段可将其设为 0 dB。</string>
+    <string name="geq_advanced_note">高级模式让整个前置 EQ 使用 27 个频段，因此参数 EQ 和 AutoEQ 也会更精细。125 Hz 以下引擎的分辨率约为 21 到 23 Hz，只够容纳五个频段。标准模式会保留自己的曲线，方便切换回来。</string>
+    <string name="geq_unavailable">此手机的音频引擎不接受 27 个频段。你的高级曲线会合并到 15 个标准频段上播放。</string>
+    <string name="geq_off_note">图形均衡器已关闭。调整任一频段会重新开启它。</string>
+    <string name="geq_presets">预设</string>
+    <string name="geq_reset_title">将曲线归零？</string>
+    <string name="geq_reset_text">所有频段将回到 0 dB。此操作可以撤销。</string>
+    <string name="geq_flattened">曲线已归零</string>
+    <string name="geq_step_down">将 %1$s 降低 0.5 dB</string>
+    <string name="geq_step_up">将 %1$s 提高 0.5 dB</string>
+    <string name="geq_pick_band">选择一个频段</string>
+    <string name="geq_preview_edit">编辑</string>
+    <string name="geq_preview_cd">图形均衡器曲线，%1$d 个频段。打开编辑器。</string>
+</resources>

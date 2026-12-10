@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hp_help_body">HearPrint teste chaque oreille séparément. À huit hauteurs, de 250 Hz à 10 kHz, un petit bip commence inaudible et monte lentement ; touche l’écran dès que tu l’entends. JadOO complète les hauteurs intermédiaires et remonte les zones que tu entends moins, d’environ la moitié de l’écart avec une oreille typique.
-
-Si une réponse ressemble à une erreur (loin des hauteurs voisines ou de ton autre oreille), JadOO rejoue ce bip et garde la réponse qui se répète. Une vérification rapide au début s’assure que chaque bip n’atteint qu’une oreille. Tu peux aussi refaire toi-même n’importe quelle hauteur, ou passer une oreille (un seul écouteur) : le résultat de l’autre oreille sert alors pour les deux.
-
-Le son ne devient jamais plus sombre : les aigus ne sont jamais coupés, et les graves ne reçoivent jamais plus de relevé que les aigus. Les deux oreilles peuvent recevoir des courbes légèrement différentes (4 dB d’écart au plus), mais leur niveau global reste le même, l’image stéréo reste donc stable. Elle n’est enregistrée que pour cette sortie et mesure tes oreilles et tes écouteurs ensemble. Si AutoEQ est activé, il s’occupe de la part des écouteurs.
-
-**Profil de goût :** quelques questions, puis des comparaisons A/B sur ta propre musique. La voix reste au même niveau dans les deux : tu choisis le timbre, pas le volume.
-
-C’est un réglage sonore, pas un test auditif, et il ne dit rien de médical sur ton audition.</string>
+    <string name="hp_help_body">HearPrint teste chaque oreille séparément. À huit hauteurs, de 250 Hz à 10 kHz, un petit bip commence inaudible et monte lentement ; touche l’écran dès que tu l’entends. JadOO complète les hauteurs intermédiaires et remonte les zones que tu entends moins, d’environ la moitié de l’écart avec une oreille typique. En Bluetooth, les passages calmes reçoivent un léger supplément qui s’efface avant les passages forts.\n\nSi une réponse ressemble à une erreur (loin des hauteurs voisines ou de ton autre oreille), JadOO rejoue ce bip et garde la réponse qui se répète. Une vérification rapide au début s’assure que chaque bip n’atteint qu’une oreille. Tu peux aussi refaire toi-même n’importe quelle hauteur, ou passer une oreille (un seul écouteur) : le résultat de l’autre oreille sert alors pour les deux.\n\nLe son ne devient jamais plus sombre : les aigus ne sont jamais coupés, et les graves ne reçoivent jamais plus de relevé que les aigus. Les deux oreilles peuvent recevoir des courbes légèrement différentes (4 dB d’écart au plus), mais leur niveau global reste le même, l’image stéréo reste donc stable. Elle n’est enregistrée que pour cette sortie et mesure tes oreilles et tes écouteurs ensemble. Si AutoEQ est activé, il s’occupe de la part des écouteurs.\n\n**Profil de goût :** quelques questions, puis des comparaisons A/B sur ta propre musique.\n\nC’est un réglage sonore, pas un test auditif, et il ne dit rien de médical sur ton audition.</string>
     <string name="hp_sub_speaker">Pour casque et écouteurs uniquement</string>
     <string name="hp_sub_none">Adapter JadOO à chaque oreille en deux minutes environ</string>
     <string name="hp_sub_on">Adapté à vos oreilles</string>
     <string name="hp_sub_off">HearPrint enregistré mais désactivé</string>
     <string name="hp_strength">Intensité</string>
+    <string name="hp_compare">Maintenir pour comparer</string>
+    <string name="hp_small_result">Ton audition est proche d’une oreille typique : HearPrint ne change que peu de choses. C’est un bon résultat.</string>
     <string name="hp_retake">Refaire le test auditif</string>
     <string name="hp_delete">Supprimer</string>
     <string name="hp_delete_title">Supprimer le HearPrint ?</string>
@@ -78,4 +72,5 @@ C’est un réglage sonore, pas un test auditif, et il ne dit rien de médical s
     <string name="hp_output_changed_title">Sortie modifiée</string>
     <string name="hp_output_changed_body">Le son est passé sur une autre sortie, cette session a donc été arrêtée. Rien n’a été enregistré. Recommencez sur la sortie que vous voulez régler.</string>
     <string name="hp_output_changed_ok">OK</string>
+    <string name="hp_both_off">Tout désactiver</string>
 </resources>

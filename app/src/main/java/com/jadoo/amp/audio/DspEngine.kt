@@ -115,6 +115,14 @@ class DspEngine {
     /** HDR Pure on the Bluetooth plan: no level lift, its promise is transparency. */
     private var bluetoothHdrPure = false
 
+    /**
+     * HearPrint's soft-detail lift per PreEQ band (HearPrint.softLift), mean
+     * of both ears; zeros when HearPrint is off. Set by the service before a
+     * re-plan. Bluetooth only: see [planBluetoothMbc].
+     */
+    @Volatile
+    var bluetoothSoftLiftDb: FloatArray = FloatArray(EqBands.count)
+
     /** Input makeup for Tube Warmth on Bluetooth (0 or [BT_TUBE_MAKEUP_DB]). */
     private var tubeMakeupDb = 0f
 
@@ -157,10 +165,18 @@ class DspEngine {
     // interferes with another band's in-flight glide; a new target for the
     // SAME band cancels and restarts from wherever the glide currently is.
     private var glideScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private val allChannelGlideJobs = arrayOfNulls<Job?>(EqBands.count)
-    private val perChannelGlideJobs = Array(2) { arrayOfNulls<Job?>(EqBands.count) }
-    private val currentAllChannelGain = FloatArray(EqBands.count)
-    private val currentPerChannelGain = Array(2) { FloatArray(EqBands.count) }
+    // Sized for the larger layout: the PreEQ runs on 15 bands (EqBands) or,
+    // with the advanced Graphic EQ, 27 (FineEqBands). See preEqCutoffs.
+    private val allChannelGlideJobs = arrayOfNulls<Job?>(FineEqBands.count)
+    private val perChannelGlideJobs = Array(2) { arrayOfNulls<Job?>(FineEqBands.count) }
+    private val currentAllChannelGain = FloatArray(FineEqBands.count)
+    private val currentPerChannelGain = Array(2) { FloatArray(FineEqBands.count) }
+
+    /** Cutoffs of the PreEQ layout the live DP was built with (set by attach). */
+    @Volatile private var preEqCutoffs: FloatArray = EqBands.cutoffFrequencies
+
+    /** Number of PreEQ bands in the live layout: 15, or 27 with the advanced Graphic EQ. */
+    val preEqBandCount: Int get() = preEqCutoffs.size
 
     internal companion object {
         const val GLIDE_DURATION_MS = 60L
@@ -271,6 +287,12 @@ class DspEngine {
         // hit from being ducked far below where the track put it.
         const val BT_BOOST_SPAN_DB = 6f
         const val BT_BOOST_MAX_RATIO = 3f
+
+        // HearPrint's soft-detail lift extends a zone's fade line below
+        // (hot - span), so above that point the zone plays exactly as before.
+        // When the zone has little other boost that line would be very long;
+        // it is held to this, which makes the line a little steeper instead.
+        const val BT_SOFT_SPAN_MAX_DB = 24f
         const val BT_KNEE_DB = 4f
         const val BT_ATTACK_MS = 1f
         const val BT_BASS_RELEASE_MS = 80f
@@ -465,7 +487,11 @@ class DspEngine {
         // of it lives in JadooDspService's PreEQ sum, this is the dynamics
         // half plus the decoder-overshoot trim.
         sbcConditioningEnabled: Boolean = false,
-        sbcCrestCutoffHz: Float = 11_025f
+        sbcCrestCutoffHz: Float = 11_025f,
+        // PreEQ layout: EqBands (15) normally, FineEqBands (27) when the
+        // advanced Graphic EQ is on. initialGains is in this layout; the
+        // preEq*Db curves above stay on the 15 EqBands either way.
+        preEqCutoffsHz: FloatArray = EqBands.cutoffFrequencies
     ): Boolean = synchronized(this) {
         // Any in-flight glide is targeting the OLD DynamicsProcessing
         // instance this attach() is about to replace — cancel rather than
@@ -549,17 +575,18 @@ class DspEngine {
             val bluetoothPlan = if (bluetoothPlanActive) planBluetoothMbc(
                 hiResEnabled, dbfbMode, analogBassEnabled, analogBassVoicing,
                 harmonicExciterEnabled, harmonicExciterIntensity, bassExtension, trebleExtension,
-                preEqLeftDb, preEqRightDb, bluetoothSbcCrestHz, bluetoothHdrPure
+                preEqLeftDb, preEqRightDb, bluetoothSbcCrestHz, bluetoothHdrPure, bluetoothSoftLiftDb
             ) else emptyList()
             val mbcBandCount = if (bluetoothPlanActive) bluetoothPlan.size
                 else counts.total + (if (needsFinalClosingBand) 1 else 0)
 
             val postEqBandCount = if (postEqActive) 4 else 0
+            val preEqLayout = preEqCutoffsHz.copyOf()
             val configBuilder = DynamicsProcessing.Config.Builder(
                 DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
                 2,
                 true,
-                EqBands.count,
+                preEqLayout.size,
                 true,
                 mbcBandCount,
                 postEqActive,  // postEqInUse: enabled for Pultec-style EQ or Mobile Bass's overtone shelf
@@ -567,10 +594,10 @@ class DspEngine {
                 true
             ).setPreferredFrameDuration(DpResponse.FRAME_DURATION_MS)
 
-            val preEq = DynamicsProcessing.Eq(true, true, EqBands.count)
-            for (i in 0 until EqBands.count) {
+            val preEq = DynamicsProcessing.Eq(true, true, preEqLayout.size)
+            for (i in preEqLayout.indices) {
                 val gain = initialGains.getOrNull(i)?.coerceIn(-15f, 15f) ?: 0f
-                preEq.getBand(i).cutoffFrequency = EqBands.cutoffFrequencies[i]
+                preEq.getBand(i).cutoffFrequency = preEqLayout[i]
                 preEq.getBand(i).gain = gain
                 // Keep the glide cache in sync with what's actually written here —
                 // otherwise the first glide after this attach() would start from a
@@ -733,6 +760,7 @@ class DspEngine {
             // it back on. Release without disabling, then enable the new one.
             val oldDynamicsProcessing = dynamicsProcessing
             dynamicsProcessing = newDynamicsProcessing
+            preEqCutoffs = preEqLayout
             try {
                 oldDynamicsProcessing?.release()
             } catch (cleanupEx: Exception) {
@@ -743,7 +771,7 @@ class DspEngine {
             setPreGain(preGainDb)
             setPostGain(postGainDb)
             configureTubeWarmthSaturation(sessionId, tubeWarmthEnabled, tubeWarmthIntensity)
-            Log.i("DspEngine", "Attached session=$sessionId hiRes=$hiResEnabled dbfb=$dbfbMode hdr=$hdrDynamicsEnabled surroundMode=$surroundMode analogBass=$analogBassEnabled mobileBass=$mobileBassEnabled harmonicExciter=$harmonicExciterEnabled mbcBands=$mbcBandCount sbcConditioning=$sbcConditioningEnabled bassExtension=$bassExtension trebleExtension=$trebleExtension mobileBassExtension=$mobileBassExtension budget=$budgetDb trim=$autoTrimDb btPlan=$bluetoothPlanActive")
+            Log.i("DspEngine", "Attached session=$sessionId hiRes=$hiResEnabled dbfb=$dbfbMode hdr=$hdrDynamicsEnabled surroundMode=$surroundMode analogBass=$analogBassEnabled mobileBass=$mobileBassEnabled harmonicExciter=$harmonicExciterEnabled preEqBands=${preEqLayout.size} mbcBands=$mbcBandCount sbcConditioning=$sbcConditioningEnabled bassExtension=$bassExtension trebleExtension=$trebleExtension mobileBassExtension=$mobileBassExtension budget=$budgetDb trim=$autoTrimDb btPlan=$bluetoothPlanActive")
             true
         } catch (e: Exception) {
             Log.e("DspEngine", "Failed to attach DynamicsProcessing — old DP preserved if present", e)
@@ -953,7 +981,7 @@ class DspEngine {
             if (bluetoothPlanActive) writeBluetoothPlan(dp, planBluetoothMbc(
                 hiResEnabled, dbfbMode, analogBassEnabled, analogBassVoicing,
                 harmonicExciterEnabled, harmonicExciterIntensity, bassExtension, trebleExtension,
-                preEqLeftDb, preEqRightDb, bluetoothSbcCrestHz, bluetoothHdrPure
+                preEqLeftDb, preEqRightDb, bluetoothSbcCrestHz, bluetoothHdrPure, bluetoothSoftLiftDb
             ))
             gainBudgetDb = budgetDb
             limiter.threshold = baseLimiterThreshold + headroomDb
@@ -2088,6 +2116,14 @@ class DspEngine {
      * and everything above it stays [SbcEngine]'s fixed crest compression,
      * with no lift (see its note on makeup gain). HDR's expander does
      * nothing at any level a song reaches, so it needs no band here.
+     *
+     * [softLiftDb] is HearPrint's soft-detail lift. It is added to the zone's
+     * post-gain and the zone's fade line is extended down by the same slope:
+     * from (hot - span) up the zone's gain is exactly what it would be
+     * without it, and below that the gain keeps rising as the passage gets
+     * quieter, up to the full extra lift. Soft sounds get the most help, loud
+     * ones none: the hearing-aid principle (WDRC), on the zones this plan
+     * already has.
      */
     internal fun planBluetoothMbc(
         hiResEnabled: Boolean,
@@ -2101,7 +2137,8 @@ class DspEngine {
         preEqLeftDb: FloatArray,
         preEqRightDb: FloatArray,
         sbcCrestHz: Float? = null,
-        hdrPure: Boolean = false
+        hdrPure: Boolean = false,
+        softLiftDb: FloatArray = FloatArray(EqBands.count)
     ): List<MbcBandSpec> {
         val cutoffs = (BT_ZONE_CUTOFFS_HZ.toList() + listOfNotNull(sbcCrestHz)).distinct().sorted()
         val sbc = sbcCrestHz != null
@@ -2121,6 +2158,7 @@ class DspEngine {
             val postEq = if (analogBassEnabled) zoneMeanDb(low, high) { pultecGainDb(it, analogBass, bassExtension) } else 0f
             // The vocal zone's PreEQ is paid for by bluetoothTrimDb instead.
             val boost = if (zone == BT_VOCAL_ZONE) post else pre + post + postEq
+            val soft = if (crest) 0f else zoneMeanDb(low, high) { hz -> preEqGainAt(softLiftDb, hz) }.coerceAtLeast(0f)
             val drive = if (analogBassEnabled && bassZone) (BT_DRIVE_NEUTRAL - analogBass.drive) * BT_DRIVE_RANGE_DB else 0f
             val hot = BT_ZONE_HOT_DB[zone] + drive
             MbcBandSpec().apply {
@@ -2130,7 +2168,7 @@ class DspEngine {
                 noiseGateThreshold = -90f
                 expanderRatio = 1f
                 preGain = 0f
-                postGain = post
+                postGain = post + soft
                 when {
                     crest -> {
                         val silk = hiResEnabled && high <= HI_RES_SILK_TOP_HZ
@@ -2140,11 +2178,21 @@ class DspEngine {
                         threshold = if (silk) -24f else SbcEngine.CREST_THRESHOLD_DB
                         kneeWidth = SbcEngine.CREST_KNEE_DB
                     }
-                    boost > BT_MIN_BOOST_DB -> {
+                    boost + soft > BT_MIN_BOOST_DB -> {
+                        val total = boost + soft
                         val span = maxOf(BT_BOOST_SPAN_DB, boost / (1f - 1f / BT_BOOST_MAX_RATIO))
-                        ratio = 1f / (1f - boost / span)
+                        // Without a soft lift this is span itself. With one, the
+                        // same slope (boost / span) carried down until the extra
+                        // lift is whole; held to BT_SOFT_SPAN_MAX_DB and to the
+                        // ratio cap.
+                        val fullSpan = when {
+                            soft <= 0f -> span
+                            boost > BT_MIN_BOOST_DB -> minOf(span * total / boost, BT_SOFT_SPAN_MAX_DB)
+                            else -> BT_SOFT_SPAN_MAX_DB
+                        }.coerceAtLeast(maxOf(span, total / (1f - 1f / BT_BOOST_MAX_RATIO)))
+                        ratio = 1f / (1f - total / fullSpan)
                         // The compressor measures after the PreEQ.
-                        threshold = hot + pre - span
+                        threshold = hot + pre - fullSpan
                         kneeWidth = BT_KNEE_DB + if (analogBassEnabled && bassZone) analogBass.drift * BT_DRIFT_KNEE_DB else 0f
                     }
                     else -> {
@@ -2306,6 +2354,7 @@ class DspEngine {
                     { pre.getBand(it).cutoffFrequency }, { pre.getBand(it).gain }, { pre.getBand(it).isEnabled },
                     block, sampleRateHz)
                 val mbc = dp.getMbcByChannelIndex(ch)
+                if (ch == 0) logMbcReadback(mbc, dp.getPostEqByChannelIndex(0))
                 if (mbc.isInUse && mbc.isEnabled) DpResponse.addBandSteps(bins, mbc.bandCount,
                     { mbc.getBand(it).cutoffFrequency }, { mbc.getBand(it).postGain }, { mbc.getBand(it).isEnabled },
                     block, sampleRateHz)
@@ -2320,6 +2369,30 @@ class DspEngine {
         } catch (e: Exception) {
             Log.w("DspEngine", "Response read-back failed: ${e.message}")
             null
+        }
+    }
+
+    private var lastReadbackLog = ""
+
+    /**
+     * Logs what DP reports back for MBC and PostEQ whenever it changes, so a
+     * feature missing from the home curve can be told apart from a feature
+     * not reaching the engine: `adb logcat -s DspEngine | grep Readback`.
+     */
+    private fun logMbcReadback(mbc: DynamicsProcessing.Mbc, post: DynamicsProcessing.Eq) {
+        val text = buildString {
+            append("mbc inUse=${mbc.isInUse} on=${mbc.isEnabled} ")
+            append((0 until mbc.bandCount).joinToString(" ") { i ->
+                mbc.getBand(i).let { b -> "${b.cutoffFrequency.toInt()}:${"%.2f".format(java.util.Locale.US, b.postGain)}${if (b.isEnabled) "" else "(off)"}" }
+            })
+            append(" | post inUse=${post.isInUse} on=${post.isEnabled} ")
+            append((0 until post.bandCount).joinToString(" ") { i ->
+                post.getBand(i).let { b -> "${b.cutoffFrequency.toInt()}:${"%.2f".format(java.util.Locale.US, b.gain)}" }
+            })
+        }
+        if (text != lastReadbackLog) {
+            lastReadbackLog = text
+            Log.i("DspEngine", "Readback $text")
         }
     }
 
@@ -2374,7 +2447,7 @@ class DspEngine {
      * small audible steps.
      */
     fun setPreEqBandGainAllChannels(bandIndex: Int, gainDb: Float) {
-        if (bandIndex !in 0 until EqBands.count) return
+        if (bandIndex !in 0 until preEqBandCount) return
         val target = gainDb.coerceIn(-15f, 15f)
         // applyAllBands rewrites all 15 bands on every feature change; most
         // haven't moved. Skipping those saves 5 binder writes per band.
@@ -2416,8 +2489,8 @@ class DspEngine {
             // Built, not read back: the band's cutoff never changes, and
             // getPreEqByChannelIndex fetched all 15 bands over binder on
             // every 12 ms glide frame.
-            dp.setPreEqBandAllChannelsTo(bandIndex,
-                DynamicsProcessing.EqBand(true, EqBands.cutoffFrequencies[bandIndex], gainDb))
+            val cutoff = preEqCutoffs.getOrNull(bandIndex) ?: return@synchronized
+            dp.setPreEqBandAllChannelsTo(bandIndex, DynamicsProcessing.EqBand(true, cutoff, gainDb))
             currentAllChannelGain[bandIndex] = gainDb
             // Both channels genuinely hold this value now. Keeping the
             // per-channel cache in sync means a later switch INTO a
@@ -2439,7 +2512,7 @@ class DspEngine {
      * other feature uses [setPreEqBandGainAllChannels].
      */
     fun setPreEqBandGainByChannel(channelIndex: Int, bandIndex: Int, gainDb: Float) {
-        if (bandIndex !in 0 until EqBands.count || channelIndex !in 0..1) return
+        if (bandIndex !in 0 until preEqBandCount || channelIndex !in 0..1) return
         val target = gainDb.coerceIn(-15f, 15f)
         perChannelGlideJobs[channelIndex][bandIndex]?.cancel()
         // Cancel any all-channel glide still running on this band — the
@@ -2469,8 +2542,8 @@ class DspEngine {
     private fun writePerChannelGain(channelIndex: Int, bandIndex: Int, gainDb: Float) = synchronized(this) {
         val dp = dynamicsProcessing ?: return@synchronized
         try {
-            dp.setPreEqBandByChannelIndex(channelIndex, bandIndex,
-                DynamicsProcessing.EqBand(true, EqBands.cutoffFrequencies[bandIndex], gainDb))
+            val cutoff = preEqCutoffs.getOrNull(bandIndex) ?: return@synchronized
+            dp.setPreEqBandByChannelIndex(channelIndex, bandIndex, DynamicsProcessing.EqBand(true, cutoff, gainDb))
             currentPerChannelGain[channelIndex][bandIndex] = gainDb
             // L and R now differ, so there is no single "all channel" value.
             // Cache their mean: it's what the band is perceptually centred on,

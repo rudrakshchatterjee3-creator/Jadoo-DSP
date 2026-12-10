@@ -63,7 +63,7 @@
     <string name="scr_ae_measured_by_lab">Zmierzone przez %1$s</string>
     <string name="scr_ae_hide_filters">Ukryj filtry</string>
     <string name="scr_ae_show_filters">Pokaż filtry</string>
-    <string name="scr_ae_replaces">Zastępuje Parametric EQ dla: %1$s. Bardzo wąskie filtry są wygładzane przez 15-pasmowy silnik JadOO.</string>
+    <string name="scr_ae_replaces">Zastępuje Parametric EQ dla: %1$s. Bardzo wąskie filtry są wygładzane przez pasmowy silnik JadOO (15 pasm lub 27 w zaawansowanym korektorze graficznym).</string>
     <string name="scr_ae_apply">Zastosuj w Parametric EQ</string>
     <string name="scr_ae_back_to_search">Wróć do wyszukiwania</string>
     <string name="scr_chain_limited">Widok ograniczony</string>
@@ -132,7 +132,7 @@
     <string name="scr_onb_headline_4">Nic nie opuszcza\ntelefonu.</string>
     <string name="scr_onb_body_1">JadOO przetwarza na żywo dźwięk z każdej aplikacji – muzyki, wideo, gier – bezpośrednio w telefonie.</string>
     <string name="scr_onb_body_2">Wybierz model spośród ponad 8000 pomiarów laboratoryjnych, a JadOO skoryguje jego charakterystykę do neutralnej krzywej docelowej.</string>
-    <string name="scr_onb_body_3">15-pasmowy korektor graficzny, 16 filtrów parametrycznych, Analog Bass, lampowe ciepło i szersza scena, która utrzymuje wokale pośrodku.</string>
+    <string name="scr_onb_body_3">Korektor graficzny z 15 lub 27 pasmami, 16 filtrów parametrycznych, Analog Bass, lampowe ciepło i szersza scena, która utrzymuje wokale pośrodku.</string>
     <string name="scr_onb_body_4">Bez konta, chmury i subskrypcji. Zezwól na powiadomienia, gdy pojawi się prośba – utrzymują one działanie silnika.</string>
     <string name="scr_onb_skip">Pomiń</string>
     <string name="scr_onb_continue">Dalej</string>
@@ -162,4 +162,18 @@
     <string name="ill2_per_app">Każda aplikacja ma swoje brzmienie</string>
     <string name="ill2_hp_tones">Najcichszy słyszany poziom dla każdej wysokości</string>
     <string name="ill2_hp_lift">Podbita mniej więcej połowa różnicy</string>
+    <string name="scr_ae_import">Importuj</string>
+    <string name="scr_ae_import_title">Importuj profil AutoEQ</string>
+    <string name="scr_ae_import_body">Wklej tekst pliku ParametricEQ.txt z AutoEQ albo wybierz plik. Jego filtry zastąpią obecny zestaw, jak zmierzony profil.</string>
+    <string name="scr_ae_import_choose">Wybierz plik</string>
+    <string name="scr_ae_import_error">Nie znaleziono filtrów w tym tekście. Wklej ParametricEQ.txt z AutoEQ.</string>
+    <string name="scr_ae_import_read_failed">Nie udało się odczytać pliku.</string>
+    <string name="scr_ae_import_name">Zaimportowany profil</string>
+    <string name="scr_peq_presets">Presety</string>
+    <string name="scr_peq_presets_empty">Brak zapisanych presetów. Zapisz obecny zestaw, aby do niego wrócić.</string>
+    <string name="scr_peq_preset_name">Nazwa presetu</string>
+    <string name="scr_peq_delete_preset_text">Usunąć preset „%1$s”? Tej operacji nie można cofnąć.</string>
+    <string name="scr_peq_enter_value">Wpisz wartość</string>
+    <string name="scr_peq_value_range">Od %1$s do %2$s</string>
+    <string name="scr_peq_value_invalid">Wpisz liczbę z tego zakresu.</string>
 </resources>

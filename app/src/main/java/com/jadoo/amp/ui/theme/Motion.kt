@@ -2,6 +2,13 @@ package com.jadoo.amp.ui.theme
 
 import android.provider.Settings
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -103,6 +110,40 @@ data class JadooMotion(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         )
+
+    /**
+     * A surface leaving for good (a full screen closing). Short and
+     * accelerating, so it gets out of the way; a closing screen is never
+     * interrupted, so a duration is fine here and ends on a known frame.
+     */
+    fun <T> exitSpec(): FiniteAnimationSpec<T> =
+        if (!enabled) snap() else tween(durationMillis = 160, easing = FastOutLinearInEasing)
+
+    /**
+     * The response curve pouring into a new shape. Slightly under-damped so a
+     * feature switching on reads as a physical push, softer than [expressive].
+     */
+    val curve: FiniteAnimationSpec<Float>
+        get() = if (!enabled) snap() else spring(dampingRatio = 0.7f, stiffness = 140f)
+
+    /** One-shot reveals that cannot be interrupted: the curve's draw-in at launch, a result appearing. */
+    val drawIn: FiniteAnimationSpec<Float>
+        get() = if (!enabled) snap() else tween(durationMillis = 900, easing = LinearOutSlowInEasing)
+
+    // Ambient loops. Callers skip them entirely under reduced motion, so these
+    // have no snap() form: an infinite snap would still schedule frames.
+
+    /** The power button's glow: a 4 s in-and-out breath. */
+    val breath: InfiniteRepeatableSpec<Float>
+        get() = infiniteRepeatable(tween(2_000, easing = FastOutSlowInEasing), RepeatMode.Reverse)
+
+    /** The Aurora backdrop's 16 s drift. */
+    val drift: InfiniteRepeatableSpec<Float>
+        get() = infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse)
+
+    /** Signal flowing along a wire in the Live chain: one dash period per 900 ms. */
+    val flow: InfiniteRepeatableSpec<Float>
+        get() = infiniteRepeatable(tween(900, easing = LinearEasing))
 }
 
 /**

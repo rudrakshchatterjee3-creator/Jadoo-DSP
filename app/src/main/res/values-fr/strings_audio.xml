@@ -3,6 +3,7 @@
     <!-- Foreground-service notification (JadooDspService) -->
     <string name="aud_notif_channel_name">Moteur JadOO DSP</string>
     <string name="aud_notif_global_session">Session globale</string>
+    <string name="aud_system_audio">Audio système</string>
     <string name="aud_notif_status_bypass">Moteur activé · Bypass (aucun effet actif) · %1$s</string>
     <string name="aud_notif_status_active">DSP actif · %1$s</string>
     <string name="aud_notif_status_waiting">Moteur activé · En attente de lecture</string>

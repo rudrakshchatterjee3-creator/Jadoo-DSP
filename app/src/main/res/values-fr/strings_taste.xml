@@ -9,7 +9,7 @@
     <string name="tp_music_off">Pas encore de musique</string>
     <string name="tp_start">Commencer</string>
     <string name="tp_intro_headline">Maintenant, votre goût</string>
-    <string name="tp_intro_body">Le test auditif compense ce que les oreilles perdent. Le goût est l’autre moitié : quelques questions, puis des choix rapides entre deux versions de votre propre musique. A et B gardent toujours la voix exactement au même niveau, seul le timbre décide. Environ 3 minutes.</string>
+    <string name="tp_intro_body">Le test auditif compense ce que les oreilles perdent. Le goût est l’autre moitié : quelques questions, puis des choix rapides entre deux versions de votre propre musique. Environ 3 minutes.</string>
     <string name="tp_play_music">Lancer un morceau bien connu dans n’importe quelle app (app de musique, YouTube, un fichier), au volume habituel, puis revenir ici.</string>
     <string name="tp_next">Suivant</string>
     <string name="tp_skip">Passer</string>
@@ -22,8 +22,6 @@
     <string name="tp_q_vocal">Voix et instruments : quel rendu ?</string>
     <string name="tp_q_treble">Cymbales et brillance ?</string>
     <string name="tp_q_volume">À quel volume écoutez-vous d’habitude ?</string>
-    <string name="tp_q_words">Décrire le son idéal avec vos propres mots</string>
-    <string name="tp_words_optional">Facultatif. JadOO le lit sur le téléphone, rien n’est envoyé.</string>
     <string name="tp_g_pop">Pop</string>
     <string name="tp_g_edm">EDM et hip-hop</string>
     <string name="tp_g_rock">Rock et metal</string>
@@ -45,7 +43,6 @@
     <string name="tp_vol_quiet">Bas</string>
     <string name="tp_vol_medium">Moyen</string>
     <string name="tp_vol_loud">Fort</string>
-    <string name="tp_words_stereo">La séparation stéréo ne fait pas partie du goût : il façonne le timbre, à l’identique dans les deux oreilles. Le mode Surround du tableau de bord gère la largeur stéréo.</string>
     <string name="tp_focus_bass">Écouter les graves</string>
     <string name="tp_focus_warmth">Écouter le corps et la chaleur</string>
     <string name="tp_focus_clarity">Écouter les voix et les détails</string>
@@ -95,4 +92,6 @@
     <string name="tp_ref_credit">Morceau de référence : « Come Inside » de snowflake, feat. starfrosch, jlbrock44 et mindmapthat (ccmixter.org), CC BY 3.0. Extrait de 50 secondes avec fondus ajoutés.</string>
     <string name="tp_partial_title">HearPrint est partiel</string>
     <string name="tp_partial_body">HearPrint a deux moitiés. Le test auditif compense ce que les oreilles perdent, et avec une bonne audition c’est peu. Le profil de goût est l’autre moitié : environ 3 minutes de questions et de choix A/B sur votre propre musique, et c’est de là que vient l’essentiel de la différence.</string>
+    <string name="tp_sub_taste_only">Goût activé, audition désactivée</string>
+    <string name="tp_no_taste">Sans goût</string>
 </resources>

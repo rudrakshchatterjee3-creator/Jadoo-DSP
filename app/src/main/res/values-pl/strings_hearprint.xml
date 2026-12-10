@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hp_help_body">HearPrint bada każde ucho osobno. Na ośmiu wysokościach, od 250 Hz do 10 kHz, cichy sygnał zaczyna się niesłyszalnie i powoli robi się głośniejszy; dotknij, gdy tylko go usłyszysz. JadOO uzupełnia wysokości pomiędzy i podbija obszary, które słyszysz gorzej, o około połowę różnicy względem typowego słuchu.
-
-Jeśli odpowiedź wygląda na pomyłkę (daleko od sąsiednich wysokości albo od drugiego ucha), JadOO odtwarza ten sygnał jeszcze raz i zachowuje odpowiedź, która się powtarza. Krótkie sprawdzenie na początku upewnia się, że każdy sygnał trafia tylko do jednego ucha. Każdą wysokość możesz też powtórzyć sam albo pominąć jedno ucho (jedna słuchawka): wtedy wynik drugiego ucha jest używany dla obu.
-
-Dźwięk nigdy nie staje się przez to ciemniejszy: góry nie są obcinane, a bas nigdy nie dostaje większego podbicia niż góra. Uszy mogą dostać nieco różne krzywe (najwyżej 4 dB różnicy), ale ich ogólny poziom pozostaje taki sam, więc obraz stereo się nie przesuwa. Zapisuje się tylko dla tego wyjścia i mierzy uszy razem ze słuchawkami. Jeśli AutoEQ jest włączony, on zajmuje się częścią słuchawek.
-
-**Profil gustu:** kilka pytań, potem porównania A/B na twojej muzyce. Wokal w obu wersjach ma ten sam poziom, wybierasz więc brzmienie, nie głośność.
-
-To ustawienie brzmienia, nie badanie słuchu, i nic nie mówi o słuchu w sensie medycznym.</string>
+    <string name="hp_help_body">HearPrint bada każde ucho osobno. Na ośmiu wysokościach, od 250 Hz do 10 kHz, cichy sygnał zaczyna się niesłyszalnie i powoli robi się głośniejszy; dotknij, gdy tylko go usłyszysz. JadOO uzupełnia wysokości pomiędzy i podbija obszary, które słyszysz gorzej, o około połowę różnicy względem typowego słuchu. Na Bluetooth ciche fragmenty dostają trochę więcej podbicia, które znika przed głośnymi.\n\nJeśli odpowiedź wygląda na pomyłkę (daleko od sąsiednich wysokości albo od drugiego ucha), JadOO odtwarza ten sygnał jeszcze raz i zachowuje odpowiedź, która się powtarza. Krótkie sprawdzenie na początku upewnia się, że każdy sygnał trafia tylko do jednego ucha. Każdą wysokość możesz też powtórzyć sam albo pominąć jedno ucho (jedna słuchawka): wtedy wynik drugiego ucha jest używany dla obu.\n\nDźwięk nigdy nie staje się przez to ciemniejszy: góry nie są obcinane, a bas nigdy nie dostaje większego podbicia niż góra. Uszy mogą dostać nieco różne krzywe (najwyżej 4 dB różnicy), ale ich ogólny poziom pozostaje taki sam, więc obraz stereo się nie przesuwa. Zapisuje się tylko dla tego wyjścia i mierzy uszy razem ze słuchawkami. Jeśli AutoEQ jest włączony, on zajmuje się częścią słuchawek.\n\n**Profil gustu:** kilka pytań, potem porównania A/B na twojej muzyce.\n\nTo ustawienie brzmienia, nie badanie słuchu, i nic nie mówi o słuchu w sensie medycznym.</string>
     <string name="hp_sub_speaker">Tylko dla słuchawek</string>
     <string name="hp_sub_none">Dopasowanie JadOO do każdego ucha w około dwie minuty</string>
     <string name="hp_sub_on">Dopasowane do uszu</string>
     <string name="hp_sub_off">HearPrint zapisany, ale wyłączony</string>
     <string name="hp_strength">Siła</string>
+    <string name="hp_compare">Przytrzymaj, by porównać</string>
+    <string name="hp_small_result">Twój słuch jest bliski typowemu, więc HearPrint zmienia niewiele. To dobry wynik.</string>
     <string name="hp_retake">Powtórz test słuchu</string>
     <string name="hp_delete">Usuń</string>
     <string name="hp_delete_title">Usunąć HearPrint?</string>
@@ -78,4 +72,5 @@ To ustawienie brzmienia, nie badanie słuchu, i nic nie mówi o słuchu w sensie
     <string name="hp_output_changed_title">Zmieniono wyjście</string>
     <string name="hp_output_changed_body">Dźwięk przeszedł na inne wyjście, więc ten przebieg został zatrzymany. Nic nie zapisano. Zacznij ponownie na wyjściu, które chcesz dostroić.</string>
     <string name="hp_output_changed_ok">OK</string>
+    <string name="hp_both_off">Wyłącz oba</string>
 </resources>

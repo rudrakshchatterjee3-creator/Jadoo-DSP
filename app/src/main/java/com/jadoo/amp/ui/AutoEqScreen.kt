@@ -79,6 +79,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.CancellationException
@@ -124,6 +126,7 @@ fun AutoEqScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf(initialQuery) }
     var selected by remember { mutableStateOf<Model?>(null) }
+    var importing by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
         indexError = false
@@ -150,6 +153,13 @@ fun AutoEqScreen(
         return
     }
 
+    if (importing) {
+        ImportProfileDialog(
+            onImport = { profile, name -> importing = false; onApply(profile, name); onNavigateBack() },
+            onDismiss = { importing = false }
+        )
+    }
+
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -157,6 +167,8 @@ fun AutoEqScreen(
     val titleRow: @Composable RowScope.() -> Unit = {
         IconButton(onClick = onNavigateBack) { Icon(Icons.Default.Close, stringResource(R.string.scr_cd_close)) }
         Text(stringResource(R.string.scr_ae_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { importing = true }) { Text(stringResource(R.string.scr_ae_import)) }
     }
     val searchField: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
@@ -168,7 +180,7 @@ fun AutoEqScreen(
                 { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, stringResource(R.string.scr_ae_clear_search)) } }
             } else null,
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = JadooTheme.shapes.inner,
             modifier = m.focusRequester(focus)
         )
     }
@@ -237,6 +249,76 @@ fun AutoEqScreen(
     }
 }
 
+/**
+ * Loads an AutoEQ profile the user has as text: pasted, or a ParametricEQ.txt
+ * picked from storage. Same parser and same load as a profile fetched from
+ * the database, so the result lands in the Parametric EQ the same way.
+ */
+@Composable
+private fun ImportProfileDialog(
+    onImport: (AutoEq.Profile, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<Int?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            // A ParametricEQ.txt is a few hundred bytes; anything large is the wrong file.
+            val read = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (read == null || read.length > MAX_IMPORT_CHARS) {
+                error = R.string.scr_ae_import_read_failed
+            } else {
+                text = read
+                error = null
+            }
+        }
+    }
+
+    JadooAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.scr_ae_import_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.scr_ae_import_body), style = MaterialTheme.typography.bodyMedium,
+                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it; error = null },
+                    minLines = 6,
+                    maxLines = 10,
+                    isError = error != null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val errorRes = error
+                if (errorRes != null) {
+                    Text(stringResource(errorRes), style = MaterialTheme.typography.bodySmall,
+                         color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream")) }) {
+                    Text(stringResource(R.string.scr_ae_import_choose))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isNotBlank(),
+                onClick = {
+                    val profile = AutoEq.parseParametricEq(text)
+                    if (profile == null) error = R.string.scr_ae_import_error
+                    else onImport(profile, context.getString(R.string.scr_ae_import_name))
+                }
+            ) { Text(stringResource(R.string.scr_ae_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.scr_cancel)) } }
+    )
+}
+
+private const val MAX_IMPORT_CHARS = 64 * 1024
+
 @Composable
 private fun EmptySearch(suggestion: String?, onPick: (String) -> Unit) {
     val glass = LocalUiStyle.current == UiStyle.LiquidGlass
@@ -244,7 +326,7 @@ private fun EmptySearch(suggestion: String?, onPick: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = if (glass) 4.dp else 24.dp, vertical = if (glass) 4.dp else 16.dp),
            verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (suggestion != null) {
-            JadooSurface(onClick = { onPick(suggestion) }, shape = RoundedCornerShape(16.dp),
+            JadooSurface(onClick = { onPick(suggestion) }, shape = JadooTheme.shapes.inner,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth(),
                     level = GlassLevel.Nested) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +352,7 @@ private fun EmptySearch(suggestion: String?, onPick: (String) -> Unit) {
 private fun ModelRow(model: Model, onClick: () -> Unit) {
     if (LocalUiStyle.current == UiStyle.LiquidGlass) {
         // One glass row per model, inset from the edges like a grouped list.
-        JadooSurface(onClick = onClick, shape = RoundedCornerShape(22.dp),
+        JadooSurface(onClick = onClick, shape = JadooTheme.shapes.inner,
                      color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text(model.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
@@ -372,7 +454,11 @@ private fun ProfileScreen(
                          stringResource(if (showFilters) R.string.scr_ae_hide_filters else R.string.scr_ae_show_filters),
                          modifier = Modifier.rotate(chevron))
                 }
-                AnimatedVisibility(showFilters) {
+                AnimatedVisibility(showFilters,
+                    enter = androidx.compose.animation.expandVertically(JadooTheme.motion.standardSize) +
+                            androidx.compose.animation.fadeIn(JadooTheme.motion.fade),
+                    exit = androidx.compose.animation.shrinkVertically(JadooTheme.motion.standardSize) +
+                           androidx.compose.animation.fadeOut(JadooTheme.motion.fade)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         p.bands.forEach { b ->
                             Row {
@@ -424,7 +510,7 @@ private fun ProfileScreen(
                 Modifier.align(Alignment.BottomCenter)
                     .onSizeChanged { bottomPx = it.height }
                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .liquidGlass(RoundedCornerShape(30.dp), level = GlassLevel.Floating)
+                    .liquidGlass(JadooTheme.shapes.sheet, level = GlassLevel.Floating)
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 content = applyPanel
             )

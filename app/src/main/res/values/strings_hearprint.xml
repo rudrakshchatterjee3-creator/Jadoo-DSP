@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hp_title" translatable="false">HearPrint</string>
-    <string name="hp_help_body">HearPrint tests each ear on its own. At eight pitches from 250 Hz to 10 kHz, a soft beep starts silent and slowly gets louder; tap as soon as you hear it. JadOO fills in the pitches in between and lifts the parts you hear less by about half the gap to typical hearing.
-
-A quick check first makes sure each beep really reaches only one ear. If a tap looks like a slip (far from the pitches around it, or from your other ear), JadOO plays that beep again and keeps the answer that repeats. You can also redo any pitch yourself, or skip an ear (one earbud): the other ear\'s result is then used for both.
-
-It never makes the sound darker: treble is never cut, and bass never gets more lift than treble. The two ears can get slightly different curves (at most 4 dB apart), but their overall level is kept the same, so the stereo image stays put. It\'s saved for this output only, and it measures your ears and headphones together. If AutoEQ is on, it leaves the headphone part to AutoEQ.
-
-**Taste profile:** a few questions, then A/B choices on your own music. The voice stays the same level in both, so you\'re choosing tone, not volume.
-
-It\'s a sound setting, not a hearing test, and it can\'t tell you anything medical.</string>
+    <string name="hp_help_body">HearPrint tests each ear on its own. At eight pitches from 250 Hz to 10 kHz, a soft beep starts silent and slowly gets louder; tap as soon as you hear it. JadOO fills in the pitches in between and lifts the parts you hear less by about half the gap to typical hearing. On Bluetooth, quiet passages get a little extra lift that fades out before the loud ones.\n\nA quick check first makes sure each beep really reaches only one ear. If a tap looks like a slip (far from the pitches around it, or from your other ear), JadOO plays that beep again and keeps the answer that repeats. You can also redo any pitch yourself, or skip an ear (one earbud): the other ear\'s result is then used for both.\n\nIt never makes the sound darker: treble is never cut, and bass never gets more lift than treble. The two ears can get slightly different curves (at most 4 dB apart), but their overall level is kept the same, so the stereo image stays put. It\'s saved for this output only, and it measures your ears and headphones together. If AutoEQ is on, it leaves the headphone part to AutoEQ.\n\n**Taste profile:** a few questions, then A/B choices on your own music.\n\nIt\'s a sound setting, not a hearing test, and it can\'t tell you anything medical.</string>
     <string name="hp_sub_speaker">For headphones only</string>
     <string name="hp_sub_none">Tune JadOO to each ear in about two minutes</string>
     <string name="hp_sub_on">Tuned to your ears</string>
     <string name="hp_sub_off">Your HearPrint is saved but off</string>
     <string name="hp_strength">Strength</string>
+    <string name="hp_compare">Hold to compare</string>
+    <string name="hp_small_result">Your hearing is close to typical, so HearPrint makes only small changes. That\'s a good result.</string>
     <string name="hp_retake">Retake hearing test</string>
     <string name="hp_delete">Delete</string>
     <string name="hp_delete_title">Delete your HearPrint?</string>
@@ -79,4 +73,5 @@ It\'s a sound setting, not a hearing test, and it can\'t tell you anything medic
     <string name="hp_output_changed_title">Output changed</string>
     <string name="hp_output_changed_body">The sound moved to another output, so this run stopped. Nothing was saved. Start again on the output you want to tune.</string>
     <string name="hp_output_changed_ok">OK</string>
+    <string name="hp_both_off">Turn both off</string>
 </resources>

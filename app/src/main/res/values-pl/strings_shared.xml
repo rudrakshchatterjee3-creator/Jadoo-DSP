@@ -13,6 +13,11 @@
 
     <string name="shr_import_title">Zapisz zaimportowany profil</string>
     <string name="shr_import_body">Nadaj nazwę temu zaimportowanemu profilowi. Zostanie zapisany osobno – bieżący profil urządzenia nie zmieni się.</string>
+    <string name="shr_restore_title">Importuj kopię zapasową</string>
+    <string name="shr_restore_all_body">Ta kopia zawiera wszystkie Twoje ustawienia: każdy profil słuchawek, głośnika i auta, profile aplikacji i zapisane, presety, wygląd i język.</string>
+    <string name="shr_restore_all">Przywróć wszystko</string>
+    <string name="shr_restore_or_save">Albo zachowaj obecne ustawienia i zapisz kopię jako jeden profil:</string>
+    <string name="shr_restore_done">Przywrócono wszystkie ustawienia</string>
     <string name="shr_import_name_label">Nazwa profilu</string>
     <string name="shr_import_name_empty">Wpisz nazwę</string>
     <string name="shr_import_name_exists">Taka nazwa już istnieje – wybierz inną</string>

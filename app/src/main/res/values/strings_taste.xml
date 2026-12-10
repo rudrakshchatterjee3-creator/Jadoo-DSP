@@ -9,7 +9,7 @@
     <string name="tp_music_off">No music playing yet</string>
     <string name="tp_start">Start</string>
     <string name="tp_intro_headline">Now, your taste</string>
-    <string name="tp_intro_body">Your hearing test tunes what your ears miss. Your taste is the other half: a few questions, then quick choices between two versions of your own music. A and B keep the voice at exactly the same level, so only the tone decides. About 3 minutes.</string>
+    <string name="tp_intro_body">Your hearing test tunes what your ears miss. Your taste is the other half: a few questions, then quick choices between two versions of your own music. About 3 minutes.</string>
     <string name="tp_play_music">Play a song you know well from any app (a music app, YouTube, a file), at your usual volume, then come back here.</string>
     <string name="tp_next">Next</string>
     <string name="tp_skip">Skip</string>
@@ -22,8 +22,6 @@
     <string name="tp_q_vocal">Voices and instruments: how should they sound?</string>
     <string name="tp_q_treble">Cymbals and sparkle?</string>
     <string name="tp_q_volume">How loud do you usually listen?</string>
-    <string name="tp_q_words">Describe your ideal sound in your own words</string>
-    <string name="tp_words_optional">Optional. JadOO reads it on your phone, nothing is sent anywhere.</string>
     <string name="tp_g_pop">Pop</string>
     <string name="tp_g_edm">EDM and hip-hop</string>
     <string name="tp_g_rock">Rock and metal</string>
@@ -45,7 +43,6 @@
     <string name="tp_vol_quiet">Quiet</string>
     <string name="tp_vol_medium">Medium</string>
     <string name="tp_vol_loud">Loud</string>
-    <string name="tp_words_stereo">Stereo separation isn’t part of taste: taste shapes the tone, the same in both ears. Surround Mode on the dashboard handles stereo width.</string>
     <string name="tp_focus_bass">Listen to the bass</string>
     <string name="tp_focus_warmth">Listen to the body and warmth</string>
     <string name="tp_focus_clarity">Listen to voices and detail</string>
@@ -95,4 +92,6 @@
     <string name="tp_ref_credit">Reference track: “Come Inside” by snowflake, feat. starfrosch, jlbrock44 and mindmapthat (ccmixter.org), CC BY 3.0. A 50-second excerpt with fades added.</string>
     <string name="tp_partial_title">HearPrint is partial</string>
     <string name="tp_partial_body">HearPrint has two halves. Your hearing test tunes what your ears miss, and with good hearing that is only a little. Your taste profile is the other half: about 3 minutes of questions and A/B choices on your own music, and it is where most of the difference comes from.</string>
+    <string name="tp_sub_taste_only">Taste on, hearing off</string>
+    <string name="tp_no_taste">No taste</string>
 </resources>

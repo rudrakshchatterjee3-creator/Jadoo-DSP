@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -150,7 +151,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     val scope = rememberCoroutineScope()
     val currentPage = pagerState.currentPage
     val accent by animateColorAsState(onboardingPages[pagerState.targetPage].accentColor,
-                                      tween(600), label = "onboarding_accent")
+                                      JadooTheme.motion.standardSpec(), label = "onboarding_accent")
     val clock = rememberSceneClock()
     val motion = JadooTheme.motion.enabled
     val cutAt = remember { mutableStateMapOf<Int, Float>() }
@@ -179,6 +180,34 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, BrandScheme.Dark.background.copy(alpha = 0.85f)),
                 size.height * 0.45f, size.height))
         }
+
+        // The first page opens on a photograph: a player against a ring of
+        // light, which is the page's idea (sound through JadOO's ring) in a
+        // real picture. It slides away with the page and fades into the sky.
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.photo_hero_onboarding),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alignment = androidx.compose.ui.BiasAlignment(0.15f, -1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f)
+                .graphicsLayer {
+                    val pos = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    alpha = (1f - abs(pos)).coerceIn(0f, 1f) * seg(clock.value - (cutAt[0] ?: 0f), 0f, 1.4f).let { if (motion) it else 1f }
+                    translationX = -pos * size.width * 0.35f
+                    val s = 1.06f + (if (motion) 0.04f * sin(clock.value * 0.09f) else 0f)
+                    scaleX = s; scaleY = s
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(
+                        0f to BrandScheme.Dark.background.copy(alpha = 0.55f),
+                        0.22f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        1f to BrandScheme.Dark.background))
+                }
+        )
 
         Column(
             modifier = Modifier
@@ -243,7 +272,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                                 }
                             }
                         },
-                    shape = RoundedCornerShape(27.dp),
+                    shape = JadooTheme.shapes.sheet,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
                         contentColor = BrandScheme.Dark.onPrimary
@@ -272,7 +301,7 @@ private fun PageDots(pageCount: Int, current: Int, accentColor: Color) {
             val selected = i == current
             val widthDp by animateFloatAsState(
                 targetValue = if (selected) 28f else 8f,
-                animationSpec = tween(420, easing = FastOutSlowInEasing),
+                animationSpec = JadooTheme.motion.standard,
                 label = "dot_$i"
             )
             Box(
@@ -324,7 +353,7 @@ private fun PageContent(page: OnboardingPage, offset: Float, time: () -> Float, 
                 val t = time()
                 val g = clock()
                 when (page.visual) {
-                    OnboardingVisual.Waveform      -> lensScene(page.accentColor, t, g)
+                    OnboardingVisual.Waveform      -> Unit   // the photograph behind is this page's visual
                     OnboardingVisual.Headphones    -> measureScene(page.accentColor, t, g)
                     OnboardingVisual.EqBars        -> shapeScene(page.accentColor, t, g)
                     OnboardingVisual.Surround      -> lensScene(page.accentColor, t, g)

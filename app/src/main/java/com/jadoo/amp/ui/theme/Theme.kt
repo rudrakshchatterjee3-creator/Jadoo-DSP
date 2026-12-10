@@ -26,6 +26,12 @@ val LocalBackdrop = staticCompositionLocalOf { Backdrop.Dim }
 @Composable
 fun JadOOampTheme(
     spec: ThemeSpec = ThemeSpec(),
+    /**
+     * Low-power mode, already resolved (the switch, battery saver or low
+     * battery: see [rememberLowPowerActive]). On: no decorative motion, flat
+     * glass, 60 Hz.
+     */
+    lowPower: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -36,7 +42,10 @@ fun JadOOampTheme(
         buildColorScheme(spec, systemDark, context)
     }
 
-    val motionEnabled = rememberMotionEnabled()
+    // Low-power mode turns the decorative motion off (the same static paths as
+    // reduced motion) and every glass effect off.
+    val powerSave = lowPower
+    val motionEnabled = rememberMotionEnabled() && !powerSave
     val shapes = remember(spec.style) {
         if (spec.style == UiStyle.LiquidGlass) glassShapes() else JadooShapes()
     }
@@ -65,9 +74,11 @@ fun JadOOampTheme(
                 isAppearanceLightNavigationBars = !dark
             }
         }
+        // Low-power mode asks for 60 Hz. Otherwise the display's highest refresh rate.
+        SideEffect { applyPreferredRefreshRate(view.context as Activity, powerSave) }
     }
 
-    val glassRendering = rememberGlassRendering()
+    val glassRendering = glassUnderPowerSave(rememberGlassRendering(), powerSave)
     CompositionLocalProvider(
         LocalJadooTokens provides tokens,
         LocalBackdrop provides spec.backdrop,

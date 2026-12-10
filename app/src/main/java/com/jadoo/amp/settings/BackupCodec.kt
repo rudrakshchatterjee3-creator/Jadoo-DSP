@@ -4,16 +4,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Serializes the active device profile's [SessionState] plus every saved
- * [SavedEqPreset] into a single JSON document, and back. Used by the
+ * Serializes a backup into a single JSON document, and back. Used by the
  * Settings dialog's Export/Import buttons so a user can back up or move
- * their tuning (including manual 15-band EQ values and saved presets)
- * across installs/devices as one file.
+ * their tuning across installs and phones as one file.
+ *
+ * Format 2 holds everything: the active profile ([SessionState], also all
+ * an older app reads), every saved Graphic EQ and Parametric EQ preset,
+ * every stored setting of every output device ([FullBackup], "allSettings")
+ * and the app language. Format 1 files (active profile and Graphic EQ
+ * presets only) still import.
  */
 object BackupCodec {
-    private const val FORMAT_VERSION = 1
+    private const val FORMAT_VERSION = 2
 
-    fun encode(state: SessionState, presets: List<SavedEqPreset>): String {
+    fun encode(
+        state: SessionState,
+        presets: List<SavedEqPreset>,
+        parametricPresets: List<ParametricPreset> = emptyList(),
+        allSettings: JSONObject? = null,
+        language: String? = null
+    ): String {
         val root = JSONObject()
         root.put("formatVersion", FORMAT_VERSION)
 
@@ -46,11 +56,21 @@ object BackupCodec {
         s.put("sbcStyle", state.sbcStyle)
         s.put("deviceType", state.deviceType)
         s.put("deviceQualityTier", state.deviceQualityTier)
+        s.put("loudnessEnabled", state.loudnessEnabled)
+        s.put("loudnessAmount", state.loudnessAmount)
+        s.put("loudnessReferencePhon", state.loudnessReferencePhon)
+        s.put("preciseGainStaging", state.preciseGainStaging)
+        s.put("keepFullLoudness", state.keepFullLoudness)
+        s.put("selectedPresetName", state.selectedPresetName)
+        s.put("autoEqProfileName", state.autoEqProfileName)
         s.put("hearPrintEnabled", state.hearPrintEnabled)
         s.put("hearPrintStrength", state.hearPrintStrength)
         s.put("hearPrintProfile", state.hearPrintProfile)
         s.put("tasteProfile", state.tasteProfile)
         s.put("graphicEqStash", state.graphicEqStash)
+        s.put("advancedEq", state.advancedEq)
+        s.put("fineBandGains", state.fineBandGains)
+        s.put("fineEqStash", state.fineEqStash)
         root.put("sessionState", s)
 
         val presetsArray = JSONArray()
@@ -59,13 +79,21 @@ object BackupCodec {
             presetsArray.put(JSONObject().put("name", preset.name).put("gains", gains))
         }
         root.put("eqPresets", presetsArray)
+        root.put("parametricPresets", JSONArray(encodeParametricPresets(parametricPresets)))
+        allSettings?.let { root.put("allSettings", it) }
+        language?.let { root.put("language", it) }
 
         return root.toString(2)
     }
 
     data class DecodedBackup(
         val sessionState: SessionState,
-        val eqPresets: List<SavedEqPreset>
+        val eqPresets: List<SavedEqPreset>,
+        val parametricPresets: List<ParametricPreset> = emptyList(),
+        /** Every stored setting (format 2), or null for an older, profile-only backup. */
+        val allSettings: JSONObject? = null,
+        /** App language tag, or null when the backup followed the system language. */
+        val language: String? = null
     )
 
     /** Returns null if [raw] isn't a recognizable JadOO backup. */
@@ -107,13 +135,23 @@ object BackupCodec {
             sbcStyle = s.optString("sbcStyle", "New"),
             deviceType = s.optString("deviceType", "General"),
             deviceQualityTier = s.optDouble("deviceQualityTier", 0.5).toFloat(),
+            loudnessEnabled = s.optBoolean("loudnessEnabled", false),
+            loudnessAmount = s.optDouble("loudnessAmount", 0.7).toFloat().coerceIn(0f, 1f),
+            loudnessReferencePhon = s.optDouble("loudnessReferencePhon", 80.0).toFloat(),
+            preciseGainStaging = s.optBoolean("preciseGainStaging", true),
+            keepFullLoudness = s.optBoolean("keepFullLoudness", false),
+            selectedPresetName = s.optString("selectedPresetName", ""),
+            autoEqProfileName = s.optString("autoEqProfileName", ""),
             hearPrintEnabled = s.optBoolean("hearPrintEnabled", false),
             hearPrintStrength = s.optDouble("hearPrintStrength", 0.5).toFloat().coerceIn(0f, 1f),
             hearPrintProfile = s.optString("hearPrintProfile", ""),
             tasteProfile = s.optString("tasteProfile", ""),
             // A backup carries no AutoEQ name, so there is no preamp to clear.
             btAutoEqPreampChecked = true,
-            graphicEqStash = s.optString("graphicEqStash", "")
+            graphicEqStash = s.optString("graphicEqStash", ""),
+            advancedEq = s.optBoolean("advancedEq", false),
+            fineBandGains = s.optString("fineBandGains", ""),
+            fineEqStash = s.optString("fineEqStash", "")
         )
 
         val presetsArray = root.optJSONArray("eqPresets") ?: JSONArray()
@@ -122,10 +160,17 @@ object BackupCodec {
             val gains = item.getJSONArray("gains")
             SavedEqPreset(
                 name = item.getString("name"),
-                gains = FloatArray(15) { b -> gains.optDouble(b, 0.0).toFloat().coerceIn(-15f, 15f) }
+                gains = FloatArray(presetBandCount(gains.length())) { b -> gains.optDouble(b, 0.0).toFloat().coerceIn(-15f, 15f) }
             )
         }
 
-        DecodedBackup(sessionState, eqPresets)
+        DecodedBackup(
+            sessionState = sessionState,
+            eqPresets = eqPresets,
+            parametricPresets = root.optJSONArray("parametricPresets")
+                ?.let { decodeParametricPresets(it.toString()) } ?: emptyList(),
+            allSettings = root.optJSONObject("allSettings"),
+            language = root.optString("language", "").ifBlank { null }
+        )
     }.getOrNull()
 }

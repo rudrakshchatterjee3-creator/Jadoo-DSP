@@ -14,6 +14,11 @@
 
     <string name="shr_import_title">Importiertes Profil speichern</string>
     <string name="shr_import_body">Gib diesem importierten Profil einen Namen. Es wird separat gespeichert – dein aktuelles Geräteprofil bleibt unverändert.</string>
+    <string name="shr_restore_title">Backup importieren</string>
+    <string name="shr_restore_all_body">Dieses Backup enthält alle deine Einstellungen: jedes Kopfhörer-, Lautsprecher- und Autoprofil, App- und gespeicherte Profile, Presets, Darstellung und Sprache.</string>
+    <string name="shr_restore_all">Alles wiederherstellen</string>
+    <string name="shr_restore_or_save">Oder behalte deine aktuellen Einstellungen und speichere das Backup als ein Profil:</string>
+    <string name="shr_restore_done">Alle Einstellungen wiederhergestellt</string>
     <string name="shr_import_name_label">Profilname</string>
     <string name="shr_import_name_empty">Bitte gib einen Namen ein</string>
     <string name="shr_import_name_exists">Name bereits vergeben – wähle einen anderen</string>

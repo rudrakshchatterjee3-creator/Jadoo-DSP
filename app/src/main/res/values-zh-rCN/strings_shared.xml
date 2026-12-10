@@ -16,6 +16,11 @@
     <!-- MainActivity: import profile dialog -->
     <string name="shr_import_title">保存导入的配置</string>
     <string name="shr_import_body">请为导入的配置命名。它将单独保存，不会更改你当前的设备配置。</string>
+    <string name="shr_restore_title">导入备份</string>
+    <string name="shr_restore_all_body">此备份包含你的全部设置：每个耳机、扬声器和车载配置，按应用配置和已保存的配置，预设、外观和语言。</string>
+    <string name="shr_restore_all">全部恢复</string>
+    <string name="shr_restore_or_save">或者保留当前设置，把备份保存为一个配置：</string>
+    <string name="shr_restore_done">已恢复全部设置</string>
     <string name="shr_import_name_label">配置名称</string>
     <string name="shr_import_name_empty">请输入名称</string>
     <string name="shr_import_name_exists">名称已存在，请换一个</string>

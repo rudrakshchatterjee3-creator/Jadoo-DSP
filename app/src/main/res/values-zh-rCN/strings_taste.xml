@@ -9,7 +9,7 @@
     <string name="tp_music_off">尚未播放音乐</string>
     <string name="tp_start">开始</string>
     <string name="tp_intro_headline">现在，你的口味</string>
-    <string name="tp_intro_body">听力测试补偿你耳朵听不到的部分。口味是另一半：几个问题，然后在你自己音乐的两个版本之间快速选择。A 和 B 的人声始终保持完全相同的音量，只由音色本身决定。约 3 分钟。</string>
+    <string name="tp_intro_body">听力测试补偿你耳朵听不到的部分。口味是另一半：几个问题，然后在你自己音乐的两个版本之间快速选择。约 3 分钟。</string>
     <string name="tp_play_music">在任意应用（音乐应用、YouTube、本地文件）里，用你平常的音量播放一首你熟悉的歌，然后回到这里。</string>
     <string name="tp_next">下一步</string>
     <string name="tp_skip">跳过</string>
@@ -22,8 +22,6 @@
     <string name="tp_q_vocal">人声和乐器：应该怎么听起来？</string>
     <string name="tp_q_treble">镲片和亮度？</string>
     <string name="tp_q_volume">你通常听多大音量？</string>
-    <string name="tp_q_words">用你自己的话描述理想的声音</string>
-    <string name="tp_words_optional">可选。JadOO 只在手机上读取，不会发送到任何地方。</string>
     <string name="tp_g_pop">流行</string>
     <string name="tp_g_edm">电子与嘻哈</string>
     <string name="tp_g_rock">摇滚与金属</string>
@@ -45,7 +43,6 @@
     <string name="tp_vol_quiet">小声</string>
     <string name="tp_vol_medium">适中</string>
     <string name="tp_vol_loud">大声</string>
-    <string name="tp_words_stereo">立体声分离不属于口味：口味只塑造音色，两只耳朵相同。立体声宽度由主页上的环绕模式负责。</string>
     <string name="tp_focus_bass">听低音</string>
     <string name="tp_focus_warmth">听厚度和温暖感</string>
     <string name="tp_focus_clarity">听人声和细节</string>
@@ -95,4 +92,6 @@
     <string name="tp_ref_credit">参考曲目：snowflake 的“Come Inside”，feat. starfrosch、jlbrock44 和 mindmapthat（ccmixter.org），CC BY 3.0。50 秒片段，已加入淡入淡出。</string>
     <string name="tp_partial_title">HearPrint 不完整</string>
     <string name="tp_partial_body">HearPrint 分为两半。听力测试补偿你耳朵听不到的部分，听力好的人这部分很少。口味档案是另一半：约 3 分钟的问题和你自己音乐上的 A/B 选择，大部分差别来自这里。</string>
+    <string name="tp_sub_taste_only">已开启口味，未开启听力</string>
+    <string name="tp_no_taste">不使用口味</string>
 </resources>

@@ -9,7 +9,7 @@
     <string name="tp_music_off">Muzyka jeszcze nie gra</string>
     <string name="tp_start">Rozpocznij</string>
     <string name="tp_intro_headline">Teraz Twój gust</string>
-    <string name="tp_intro_body">Test słuchu wyrównuje to, czego uszy nie słyszą. Gust to druga połowa: kilka pytań, potem szybkie wybory między dwiema wersjami Twojej muzyki. A i B zawsze trzymają wokal na dokładnie tym samym poziomie, więc decyduje tylko brzmienie. Około 3 minut.</string>
+    <string name="tp_intro_body">Test słuchu wyrównuje to, czego uszy nie słyszą. Gust to druga połowa: kilka pytań, potem szybkie wybory między dwiema wersjami Twojej muzyki. Około 3 minut.</string>
     <string name="tp_play_music">Włącz dobrze znaną piosenkę w dowolnej aplikacji (aplikacja muzyczna, YouTube, plik) na zwykłej głośności i wróć tutaj.</string>
     <string name="tp_next">Dalej</string>
     <string name="tp_skip">Pomiń</string>
@@ -22,8 +22,6 @@
     <string name="tp_q_vocal">Głosy i instrumenty: jak mają brzmieć?</string>
     <string name="tp_q_treble">Talerze i blask?</string>
     <string name="tp_q_volume">Jak głośno zwykle słuchasz?</string>
-    <string name="tp_q_words">Opisz swoje idealne brzmienie własnymi słowami</string>
-    <string name="tp_words_optional">Opcjonalne. JadOO czyta to na telefonie, nic nie jest wysyłane.</string>
     <string name="tp_g_pop">Pop</string>
     <string name="tp_g_edm">EDM i hip-hop</string>
     <string name="tp_g_rock">Rock i metal</string>
@@ -45,7 +43,6 @@
     <string name="tp_vol_quiet">Cicho</string>
     <string name="tp_vol_medium">Średnio</string>
     <string name="tp_vol_loud">Głośno</string>
-    <string name="tp_words_stereo">Separacja stereo nie jest częścią gustu: gust kształtuje barwę, jednakowo w obu uszach. Szerokością stereo zajmuje się tryb Surround na pulpicie.</string>
     <string name="tp_focus_bass">Posłuchaj basu</string>
     <string name="tp_focus_warmth">Posłuchaj ciała i ciepła</string>
     <string name="tp_focus_clarity">Posłuchaj głosów i szczegółów</string>
@@ -95,4 +92,6 @@
     <string name="tp_ref_credit">Utwór referencyjny: „Come Inside” snowflake, feat. starfrosch, jlbrock44 i mindmapthat (ccmixter.org), CC BY 3.0. 50-sekundowy fragment z dodanymi wyciszeniami.</string>
     <string name="tp_partial_title">HearPrint jest częściowy</string>
     <string name="tp_partial_body">HearPrint ma dwie połowy. Test słuchu wyrównuje to, czego uszy nie słyszą, a przy dobrym słuchu to niewiele. Profil gustu to druga połowa: około 3 minut pytań i wyborów A/B na Twojej muzyce, i to z niego pochodzi większość różnicy.</string>
+    <string name="tp_sub_taste_only">Gust włączony, słuch wyłączony</string>
+    <string name="tp_no_taste">Bez smaku</string>
 </resources>

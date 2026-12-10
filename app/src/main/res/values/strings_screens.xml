@@ -78,7 +78,7 @@
     <string name="scr_ae_measured_by_lab">Measured by %1$s</string>
     <string name="scr_ae_hide_filters">Hide filters</string>
     <string name="scr_ae_show_filters">Show filters</string>
-    <string name="scr_ae_replaces">Replaces the Parametric EQ for %1$s. Very narrow filters are smoothed by JadOO\'s 15-band engine.</string>
+    <string name="scr_ae_replaces">Replaces the Parametric EQ for %1$s. Very narrow filters are smoothed by JadOO\'s band engine (15 bands, or 27 with the Advanced graphic EQ).</string>
     <string name="scr_ae_apply">Apply to Parametric EQ</string>
     <string name="scr_ae_back_to_search">Back to search</string>
 
@@ -151,7 +151,7 @@
     <string name="scr_onb_headline_4">Nothing leaves\nyour phone.</string>
     <string name="scr_onb_body_1">JadOO processes the audio of whatever is playing - your music app, video, games - live, on the phone.</string>
     <string name="scr_onb_body_2">Pick your model from 8,000+ lab measurements and JadOO corrects its response toward a neutral target.</string>
-    <string name="scr_onb_body_3">A 15-band graphic EQ, 16 parametric filters, analog bass, tube warmth and a wider stage that keeps vocals centred.</string>
+    <string name="scr_onb_body_3">A 15- or 27-band graphic EQ, 16 parametric filters, analog bass, tube warmth and a wider stage that keeps vocals centred.</string>
     <string name="scr_onb_body_4">No account, no cloud, no subscription. Allow notifications when asked - they keep the engine running.</string>
     <string name="scr_onb_skip">Skip</string>
     <string name="scr_onb_continue">Continue</string>
@@ -183,4 +183,18 @@
     <string name="ill2_per_app">Each app keeps its own sound</string>
     <string name="ill2_hp_tones">Quietest level heard at each pitch</string>
     <string name="ill2_hp_lift">About half the difference lifted</string>
+    <string name="scr_ae_import">Import</string>
+    <string name="scr_ae_import_title">Import an AutoEQ profile</string>
+    <string name="scr_ae_import_body">Paste the text of a ParametricEQ.txt from AutoEQ, or choose the file. Its filters replace the current bank, like a measured profile.</string>
+    <string name="scr_ae_import_choose">Choose file</string>
+    <string name="scr_ae_import_error">No filters found in that text. Paste a ParametricEQ.txt from AutoEQ.</string>
+    <string name="scr_ae_import_read_failed">Could not read that file.</string>
+    <string name="scr_ae_import_name">Imported profile</string>
+    <string name="scr_peq_presets">Presets</string>
+    <string name="scr_peq_presets_empty">No saved presets yet. Save the current bank to come back to it.</string>
+    <string name="scr_peq_preset_name">Preset name</string>
+    <string name="scr_peq_delete_preset_text">Delete the preset “%1$s”? This cannot be undone.</string>
+    <string name="scr_peq_enter_value">Enter a value</string>
+    <string name="scr_peq_value_range">From %1$s to %2$s</string>
+    <string name="scr_peq_value_invalid">Enter a number in that range.</string>
 </resources>
