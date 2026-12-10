@@ -25,6 +25,20 @@ class BannerAssetTest {
     }
 
     @Test
+    fun changelogKeepsBoldMarkersAndSplitsThem() {
+        val lines = UpdateChecker.changelogLines(
+            "## What's new\n\n- **27-band EQ.** Finer steps.\n\nversionCode: 18\n"
+        )
+        assertEquals("**27-band EQ.** Finer steps.", lines.first())
+        assertEquals(
+            listOf("27-band EQ." to true, " Finer steps." to false),
+            UpdateChecker.boldSpans(lines.first())
+        )
+        assertEquals(listOf("a b" to false), UpdateChecker.boldSpans("a **b"))
+        assertEquals(listOf("Bold start" to true), UpdateChecker.boldSpans("**Bold start**"))
+    }
+
+    @Test
     fun sampleSizeKeepsWidthAtOrAboveCap() {
         assertEquals(1, BannerLoader.sampleSizeFor(1200, 1600))
         assertEquals(1, BannerLoader.sampleSizeFor(3199, 1600))

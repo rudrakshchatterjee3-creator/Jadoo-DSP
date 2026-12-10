@@ -190,10 +190,22 @@ object UpdateChecker {
                 continue
             }
             if (trimmed.startsWith("```")) continue
-            val cleaned = trimmed.removePrefix("-").removePrefix("*").trim()
-                .replace("**", "").replace("`", "")
+            // "**" stays in: the dialog renders it as bold (see boldSpans).
+            val cleaned = (if (trimmed.startsWith("**")) trimmed else trimmed.removePrefix("-").removePrefix("*"))
+                .trim().replace("`", "")
             if (cleaned.isNotEmpty()) result.add(cleaned)
         }
         return result
+    }
+
+    /**
+     * Splits a changelog line on `**` markers into (text, bold) runs, so the
+     * dialog can show a feature's name in bold. An unpaired `**` is dropped
+     * and the rest stays plain.
+     */
+    fun boldSpans(line: String): List<Pair<String, Boolean>> {
+        val parts = line.split("**")
+        if (parts.size % 2 == 0) return listOf(line.replace("**", "") to false)
+        return parts.mapIndexedNotNull { i, part -> if (part.isEmpty()) null else part to (i % 2 == 1) }
     }
 }
