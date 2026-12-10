@@ -386,8 +386,19 @@ private fun ChangelogLine(text: String) {
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
         )
+        val styled = remember(text) {
+            androidx.compose.ui.text.buildAnnotatedString {
+                UpdateChecker.boldSpans(text).forEach { (run, bold) ->
+                    if (bold) {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                        append(run)
+                        pop()
+                    } else append(run)
+                }
+            }
+        }
         Text(
-            text,
+            styled,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
             fontSize = 15.sp,
             lineHeight = 21.sp
