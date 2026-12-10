@@ -27,7 +27,15 @@ data class ReleaseInfo(
      * APK automatically — "1.5.2" vs "1.5.2-hotfix" compares equal there.
      * Null when the release body doesn't declare one.
      */
-    val versionCode: Int? = null
+    val versionCode: Int? = null,
+    /**
+     * Download URL of the release's own banner (an asset named
+     * `update-banner.jpg`, `.png` or `.webp`). The What's New dialog shows it
+     * instead of the banner built into the APK, so each release brings its own
+     * art. Null when the release has none; the built-in banner is used then.
+     */
+    val bannerUrl: String? = null,
+    val bannerSizeBytes: Long = 0L
 )
 
 /**
@@ -59,6 +67,7 @@ object UpdateChecker {
             val json = JSONObject(body)
             val releaseBody = json.optString("body", "")
             val apkAsset = findApkAsset(json)
+            val bannerAsset = findBannerAsset(json)
             ReleaseInfo(
                 tagName = json.getString("tag_name"),
                 name = json.optString("name", json.getString("tag_name")),
@@ -67,7 +76,9 @@ object UpdateChecker {
                 apkAssetUrl = apkAsset?.optString("browser_download_url")?.takeIf { it.isNotBlank() },
                 apkAssetName = apkAsset?.optString("name")?.takeIf { it.isNotBlank() },
                 apkAssetSizeBytes = apkAsset?.optLong("size", 0L) ?: 0L,
-                versionCode = parseVersionCode(releaseBody)
+                versionCode = parseVersionCode(releaseBody),
+                bannerUrl = bannerAsset?.optString("browser_download_url")?.takeIf { it.isNotBlank() },
+                bannerSizeBytes = bannerAsset?.optLong("size", 0L) ?: 0L
             )
         } catch (e: Exception) {
             Log.w(TAG, "GitHub releases check failed: ${e.message}")
@@ -88,6 +99,27 @@ object UpdateChecker {
             if (name.endsWith(".apk", ignoreCase = true)) return asset
         }
         return null
+    }
+
+    /** The release's banner asset, if it has one with an accepted name. */
+    private fun findBannerAsset(release: JSONObject): JSONObject? {
+        val assets = release.optJSONArray("assets") ?: return null
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            if (isBannerAssetName(asset.optString("name", ""))) return asset
+        }
+        return null
+    }
+
+    /**
+     * True for `update-banner.jpg`, `.jpeg`, `.png` or `.webp`, in any letter
+     * case. A fixed name keeps a stray screenshot attached to a release from
+     * turning up in the dialog.
+     */
+    fun isBannerAssetName(name: String): Boolean {
+        val lower = name.trim().lowercase()
+        return lower.substringBeforeLast('.') == "update-banner" &&
+            lower.substringAfterLast('.', "") in setOf("jpg", "jpeg", "png", "webp")
     }
 
     /**
