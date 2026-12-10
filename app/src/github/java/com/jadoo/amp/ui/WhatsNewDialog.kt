@@ -179,8 +179,18 @@ fun WhatsNewDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(10.dp))
+                    // The release's own banner when it has one; the built-in
+                    // banner meanwhile and whenever the download fails.
+                    var remoteBanner by remember(release.bannerUrl) {
+                        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+                    }
+                    LaunchedEffect(release.bannerUrl) {
+                        remoteBanner = release.bannerUrl?.let { com.jadoo.amp.update.BannerLoader.load(it) }
+                    }
+                    val banner = remoteBanner
                     Image(
-                        painter = painterResource(R.drawable.upd_banner),
+                        painter = if (banner != null) androidx.compose.ui.graphics.painter.BitmapPainter(banner)
+                                  else painterResource(R.drawable.upd_banner),
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier
