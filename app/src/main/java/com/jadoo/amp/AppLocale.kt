@@ -23,7 +23,15 @@ import java.util.Locale
  */
 object AppLocale {
     /** Language tags that have a `values-xx/` folder. Keep in sync with locales_config.xml. */
-    val SUPPORTED = listOf("en", "de", "fr", "pl", "zh-CN")
+    val SUPPORTED = listOf("en", "de", "fr", "id", "pl", "zh-CN")
+
+    /**
+     * Java reports Indonesian with the legacy language code "in", while the
+     * BCP 47 tag (and locales_config.xml) use "id". Normalize before matching
+     * against [SUPPORTED] so Android 13+ selection and "follow system" both
+     * resolve Indonesian instead of falling back to English.
+     */
+    private fun normalizeLanguage(lang: String): String = if (lang == "in") "id" else lang
 
     private const val PREFS = "jadoo_locale"
     private const val KEY = "tag"
@@ -32,7 +40,7 @@ object AppLocale {
     fun selectedTag(context: Context): String? {
         val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val list = context.getSystemService(LocaleManager::class.java)?.applicationLocales
-            if (list == null || list.isEmpty) null else list[0].language.let { lang -> SUPPORTED.firstOrNull { it.substringBefore('-') == lang } }
+            if (list == null || list.isEmpty) null else normalizeLanguage(list[0].language).let { lang -> SUPPORTED.firstOrNull { it.substringBefore('-') == lang } }
         } else {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
         }
@@ -50,7 +58,7 @@ object AppLocale {
         } else null
         val list = phone ?: android.content.res.Resources.getSystem().configuration.locales
         for (i in 0 until list.size()) {
-            val lang = list[i].language
+            val lang = normalizeLanguage(list[i].language)
             SUPPORTED.firstOrNull { it.substringBefore('-') == lang }?.let { return it }
         }
         return "en"

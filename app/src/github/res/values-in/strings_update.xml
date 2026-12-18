@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- WhatsNewDialog -->
+    <string name="upd_whats_new">Yang Baru</string>
+    <string name="upd_downloading">Mengunduh… %1$d%%</string>
+    <string name="upd_verifying">Memverifikasi tanda tangan…</string>
+    <string name="upd_opening_installer">Membuka installer…</string>
+    <string name="upd_open_release_page">Buka halaman rilis saja</string>
+    <string name="upd_allow_install_then_retry">Izinkan JadOO DSP memasang aplikasi, lalu ketuk Pasang Pembaruan lagi.</string>
+    <string name="upd_download_failed">Unduhan gagal. Periksa koneksimu.</string>
+    <string name="upd_install_update">Pasang Pembaruan</string>
+    <string name="upd_download_update">Unduh Pembaruan</string>
+    <string name="upd_remind_later">Ingatkan Nanti</string>
+    <string name="upd_made_with_love">Dibuat dengan Cinta, oleh Rudraksh Chatterjee (JadOO)</string>
+
+    <!-- ApkUpdater: verification and install errors -->
+    <string name="upd_err_invalid_apk">File yang diunduh bukan APK yang valid.</string>
+    <string name="upd_err_wrong_package">APK yang diunduh untuk %1$s, bukan %2$s.</string>
+    <string name="upd_err_no_installed_signature">Tidak dapat membaca tanda tangan aplikasi yang terpasang untuk dibandingkan.</string>
+    <string name="upd_err_no_certificate">Tidak dapat mengekstrak sertifikat penandatanganan untuk diverifikasi.</string>
+    <string name="upd_err_signature_mismatch">Tanda tangan tidak cocok — APK ini tidak ditandatangani dengan kunci yang sama seperti aplikasi yang terpasang. Pemasangan dibatalkan.</string>
+    <string name="upd_err_install_failed">Pemasangan gagal: %1$s</string>
+
+    <!-- InstallResultReceiver: toast and notification -->
+    <string name="upd_install_failed">Pemasangan pembaruan gagal</string>
+    <string name="upd_install_failed_reason">Pemasangan pembaruan gagal: %1$s</string>
+    <string name="upd_channel_name">Pembaruan aplikasi</string>
+    <string name="upd_notif_title">Pembaruan JadOO DSP siap</string>
+    <string name="upd_notif_text">Ketuk untuk memasang</string>
+
+    <!-- UpdateChannel: manual update check -->
+    <string name="upd_check_unreachable">Tidak dapat menjangkau server pembaruan. Periksa koneksimu dan coba lagi.</string>
+    <string name="upd_check_available">Versi %1$s tersedia.</string>
+    <string name="upd_check_latest">Kamu sudah memakai versi terbaru.</string>
+    <string name="upd_checking">Memeriksa…</string>
+    <string name="upd_check_button">Periksa pembaruan</string>
+    <string name="upd_title">Pembaruan tersedia</string>
+    <string name="upd_subtitle">JadOO DSP %1$s siap dipasang.</string>
+    <string name="upd_highlights">Sorotan</string>
+</resources>

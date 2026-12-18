@@ -34,7 +34,7 @@ Once it's installed, the app checks GitHub for new versions and can install them
 
 ## Languages
 
-JadOO DSP is available in **English**, **Deutsch**, **Français**, **Polski** and **简体中文**.
+JadOO DSP is available in **English**, **Deutsch**, **Français**, **Bahasa Indonesia**, **Polski** and **简体中文**.
 Pick one in Settings under *App language*, or leave it on *Follow system*.
 
 ---
@@ -138,7 +138,7 @@ Boosts need headroom, or loud songs clip. How JadOO makes room depends on the ro
 - **Live Chain** is a read-only view of the stages your audio passes through. The full signal path needs the optional `DUMP` grant (see Permissions).
 - **Export and import** backs up every setting, including your EQ curve and saved presets, to one file. You can restore it later or move it to another phone.
 - **Appearance** has color themes and a Liquid Glass look.
-- **Languages:** English, Deutsch, Français, Polski and 简体中文. Pick one in Settings, or follow the system language.
+- **Languages:** English, Deutsch, Français, Bahasa Indonesia, Polski and 简体中文. Pick one in Settings, or follow the system language.
 - **Help** is behind the (i) button on each feature.
 - **Crash reports** are saved so you can send them along.
 
