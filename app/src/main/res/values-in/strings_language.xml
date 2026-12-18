@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_group">Bahasa</string>
+    <string name="lang_title">Bahasa aplikasi</string>
+    <string name="lang_system_default">Ikuti sistem</string>
+    <string name="lang_dialog_title">Bahasa aplikasi</string>
+    <string name="lang_dialog_hint">Hanya JadOO DSP yang berubah. Teks bantuan, menu, dan notifikasi langsung berganti.</string>
+</resources>

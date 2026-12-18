@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shr_battery_title">Izinkan penggunaan latar belakang tanpa batas</string>
+    <string name="shr_battery_body_direct">Beberapa ROM OEM dapat menghentikan mesin JadOO DSP setelah beberapa detik. Izinkan JadOO DSP mengabaikan pengoptimalan baterai agar DSP dapat terus berjalan saat musik diputar.</string>
+    <string name="shr_battery_body_settings">Beberapa ROM OEM dapat menghentikan mesin JadOO DSP setelah beberapa detik. Di layar berikutnya, cari JadOO DSP dan atur ke \"Jangan dioptimalkan\" agar DSP dapat terus berjalan saat musik diputar.</string>
+    <string name="shr_allow">Izinkan</string>
+    <string name="shr_later">Nanti</string>
+
+    <string name="shr_crash_title">JadOO DSP berhenti mendadak terakhir kali</string>
+    <string name="shr_crash_body">Membagikan laporan ini membantu memperbaikinya — isinya hanya info perangkat dan stack trace, tanpa data pribadi.</string>
+    <string name="shr_crash_share">Bagikan laporan crash</string>
+    <string name="shr_crash_dismiss">Abaikan</string>
+
+    <string name="shr_import_title">Simpan Profil Hasil Impor</string>
+    <string name="shr_import_body">Beri nama profil hasil impor ini. Profil akan disimpan terpisah - profil perangkatmu saat ini tidak akan diubah.</string>
+    <string name="shr_restore_title">Impor cadangan</string>
+    <string name="shr_restore_all_body">Cadangan ini berisi semua pengaturanmu: setiap profil headphone, speaker, dan mobil, profil per aplikasi dan profil tersimpan, preset, tampilan, dan bahasa.</string>
+    <string name="shr_restore_all">Pulihkan semuanya</string>
+    <string name="shr_restore_or_save">Atau pertahankan pengaturanmu saat ini dan simpan cadangan sebagai satu profil:</string>
+    <string name="shr_restore_done">Semua pengaturan dipulihkan</string>
+    <string name="shr_import_name_label">Nama profil</string>
+    <string name="shr_import_name_empty">Silakan masukkan nama</string>
+    <string name="shr_import_name_exists">Nama sudah ada - coba nama lain</string>
+    <string name="shr_save">Simpan</string>
+    <string name="shr_cancel">Batal</string>
+
+    <string name="shr_perm_title">Izin Diperlukan</string>
+    <string name="shr_perm_body">JadOO DSP memerlukan izin notifikasi untuk menjaga mesin DSP tetap berjalan.</string>
+
+    <string name="shr_mode_brand">Merek</string>
+    <string name="shr_mode_custom">Kustom</string>
+    <string name="shr_accent_swatch_desc">Contoh warna aksen</string>
+    <string name="shr_tone_title">Terang / Gelap</string>
+    <string name="shr_tone_always_light">Selalu terang</string>
+    <string name="shr_tone_always_dark">Selalu gelap</string>
+    <string name="shr_tone_system_dark_now">Mengikuti sistem · Gelap sekarang</string>
+    <string name="shr_tone_system_light_now">Mengikuti sistem · Terang sekarang</string>
+    <string name="shr_collapse">Ciutkan</string>
+    <string name="shr_expand">Perluas</string>
+    <string name="shr_tone_light">Terang</string>
+    <string name="shr_tone_dark">Gelap</string>
+    <string name="shr_background">Latar belakang</string>
+    <string name="shr_backdrop_dim">Redup</string>
+    <string name="shr_backdrop_tinted">Bernuansa warna</string>
+    <string name="shr_backdrop_black">Hitam</string>
+    <string name="shr_backdrop_black_dark_only">Hitam (gelap)</string>
+    <string name="shr_style">Gaya</string>
+    <string name="shr_style_standard">Standar</string>
+
+    <string name="shr_selected">Dipilih</string>
+    <string name="shr_about_title">Tentang %1$s</string>
+    <string name="shr_curve_off">Kurva respons, datar: JadOO nonaktif</string>
+    <string name="shr_curve_flat">Kurva respons, datar</string>
+    <string name="shr_curve_peak">Kurva respons, perubahan terbesar %1$s dB pada %2$s</string>
+    <string name="shr_curve_hz">%1$s hertz</string>
+    <string name="shr_curve_khz">%1$s kilohertz</string>
+    <string name="shr_power_off_desc">Nonaktifkan JadOO</string>
+    <string name="shr_power_on_desc">Aktifkan JadOO</string>
+</resources>
