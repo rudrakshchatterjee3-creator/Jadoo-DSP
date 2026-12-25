@@ -46,6 +46,7 @@ private fun languageName(tag: String?): String = when (tag) {
     "en" -> stringResource(R.string.lang_name_en)
     "de" -> stringResource(R.string.lang_name_de)
     "fr" -> stringResource(R.string.lang_name_fr)
+    "id" -> stringResource(R.string.lang_name_id)
     "pl" -> stringResource(R.string.lang_name_pl)
     "zh-CN" -> stringResource(R.string.lang_name_zh)
     // "Follow system" plus the language the phone resolves to, so the

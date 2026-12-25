@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aud_notif_channel_name">Mesin JadOO DSP</string>
+    <string name="aud_notif_global_session">Sesi global</string>
+    <string name="aud_system_audio">Audio sistem</string>
+    <string name="aud_notif_status_bypass">Mesin aktif · Bypass (tidak ada efek aktif) · %1$s</string>
+    <string name="aud_notif_status_active">DSP aktif · %1$s</string>
+    <string name="aud_notif_status_waiting">Mesin aktif · Menunggu pemutaran</string>
+    <string name="aud_notif_status_off">Mesin nonaktif</string>
+
+    <string name="aud_out_phone_speaker">Speaker Ponsel</string>
+    <string name="aud_out_wired">Headphone Berkabel</string>
+    <string name="aud_out_usb">Audio USB</string>
+    <string name="aud_out_usb_named">USB: %1$s</string>
+    <string name="aud_out_bluetooth_named">Bluetooth: %1$s</string>
+
+    <string name="aud_surround_off_name">Nonaktif</string>
+    <string name="aud_surround_off_tagline">Tanpa pemrosesan spasial</string>
+    <string name="aud_surround_traditional_tagline">Lebar stereo alami</string>
+    <string name="aud_surround_front_tagline">Proyeksi ke depan</string>
+    <string name="aud_surround_wide_tagline">Suara imersif 180°</string>
+    <string name="aud_surround_off_desc">Pemrosesan spasial dinonaktifkan. Audio diteruskan tanpa diubah.</string>
+    <string name="aud_surround_traditional_desc">Kemiringan stereo yang halus. Pelebaran frekuensi tinggi yang halus dengan vokal terkunci di tengah. Nyaman untuk mendengarkan lama tanpa lelah.</string>
+    <string name="aud_surround_front_desc">Ekspansi stereo yang lebih kuat. Pemisahan instrumen yang lebih jelas dengan proyeksi ke depan. Vokal tetap di tengah.</string>
+    <string name="aud_surround_wide_desc">Panggung suara terlebar. Sebaran frekuensi tinggi maksimum untuk film, game, dan musik ambien.</string>
+
+    <string name="aud_dbfb_off">Nonaktif</string>
+    <string name="aud_dbfb_normal">Normal</string>
+    <string name="aud_dbfb_high">Tinggi</string>
+    <string name="aud_sbc_classic">Klasik</string>
+    <string name="aud_sbc_new">Baru</string>
+
+    <string name="aud_device_general">Umum</string>
+    <string name="aud_device_iem">Monitor In-Ear</string>
+    <string name="aud_device_on_ear">Headphone On-Ear</string>
+    <string name="aud_device_over_ear">Headphone Over-Ear</string>
+    <string name="aud_device_compact_speaker">Speaker Kompak</string>
+    <string name="aud_device_home_speaker">Speaker Rumah</string>
+
+    <string name="aud_fmt_offload">%1$s (offload)</string>
+    <string name="aud_fmt_passthrough">%1$s (passthrough)</string>
+
+    <string name="aud_dev_sco">Bluetooth SCO (panggilan)</string>
+    <string name="aud_dev_speaker">Speaker</string>
+    <string name="aud_dev_wired">Headphone berkabel</string>
+    <string name="aud_dev_usb">Audio USB</string>
+    <string name="aud_dev_earpiece">Speaker telinga</string>
+    <string name="aud_dev_telephony">Teleponi</string>
+    <string name="aud_dev_remote_submix">Submix jarak jauh (cast/rekam)</string>
+
+    <string name="aud_path_bit_perfect">Output bit-perfect</string>
+    <string name="aud_path_offload">Offload perangkat keras</string>
+    <string name="aud_path_direct">Output langsung</string>
+    <string name="aud_path_spatializer">Mixer spatializer sistem</string>
+    <string name="aud_path_mmap">MMAP (AAudio eksklusif)</string>
+    <string name="aud_path_deep_buffer">Mixer · buffer dalam</string>
+    <string name="aud_path_low_latency">Mixer · latensi rendah</string>
+    <string name="aud_path_primary">Mixer · utama</string>
+    <string name="aud_path_duplicating">Mixer duplikasi</string>
+    <string name="aud_path_mixer">Mixer</string>
+
+    <string name="aud_channels_stereo">Stereo (2.0)</string>
+    <string name="aud_bt_channel_stereo">Stereo</string>
+    <string name="aud_bt_ldac_adaptive">Adaptif</string>
+    <plurals name="aud_channels_count">
+        <item quantity="other">%1$d kanal</item>
+    </plurals>
+</resources>
